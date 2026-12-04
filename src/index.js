@@ -12,6 +12,13 @@ import { PersistGate } from 'redux-persist/integration/react';
 import 'bootstrap/dist/css/bootstrap.min.css';
  
 
+document.addEventListener("wheel", (event) => {
+  const input = event.target;
+  if (input instanceof HTMLInputElement && input.type === "number") {
+    input.blur();
+  }
+}, true);
+
 const queryClient = new QueryClient();
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

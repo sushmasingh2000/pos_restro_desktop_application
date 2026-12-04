@@ -165,82 +165,86 @@ const WalletModal = ({ customer, onClose }) => {
   if (!customer) return null;
 
   const typeColor = {
-    credit: "bg-green-500/20 text-green-300 border-green-500/30",
-    debit: "bg-red-500/20 text-red-300 border-red-500/30",
+    credit: "bg-green-50 text-green-800 border-green-200",
+    debit: "bg-red-50 text-red-800 border-red-200",
   };
   const modeColor = {
-    cash: "bg-green-500/20 text-green-300 border-green-500/30",
-    upi: "bg-blue-500/20 text-blue-300 border-blue-500/30",
-    card: "bg-purple-500/20 text-purple-300 border-purple-500/30",
+    cash: "bg-green-50 text-green-800 border-green-200",
+    upi: "bg-amber-50 text-amber-800 border-amber-200",
+    card: "bg-orange-50 text-orange-800 border-orange-200",
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "#0e2a47b5" }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(50, 24, 6, 0.55)" }}
       onClick={onClose}
     >
       <div
-        className="bg-gray-900 border border-white/20 rounded-2xl w-full max-w-md shadow-2xl"
+        className="bg-white border rounded-xl w-full max-w-sm shadow-2xl"
+        style={{ borderColor: "#eadcc8", boxShadow: "0 20px 50px rgba(74, 36, 16, 0.25)" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-5 border-b border-white/10">
+        <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: "#eadcc8" }}>
           <div>
-            <h3 className="text-white font-semibold text-lg">{customer.customer_name || "—"}</h3>
-            <p className="text-white/50 text-sm">{customer.phone || "—"}</p>
+            <h3 className="font-semibold text-lg" style={{ color: "#4A2410" }}>{customer.customer_name || "—"}</h3>
+            <p className="text-sm" style={{ color: "#8A705C" }}>{customer.phone || "—"}</p>
           </div>
-          <button onClick={onClose} className="text-white/40 hover:text-white text-xl font-bold">✕</button>
+          <button onClick={onClose} className="text-xl font-bold" style={{ color: "#8A705C" }}>✕</button>
         </div>
 
         {/* Summary */}
-        <div className="grid grid-cols-3 gap-3 p-5 border-b border-white/10">
-          <div className="bg-green-500/10 rounded-xl p-3 text-center">
-            <p className="text-green-400/70 text-xs mb-1">Credit</p>
-            <p className="text-green-300 font-semibold">₹{parseFloat(customer.total_credit || 0).toFixed(2)}</p>
+        <div className="grid grid-cols-3 gap-2 p-4 border-b" style={{ borderColor: "#eadcc8" }}>
+          <div className="rounded-lg p-2 text-center" style={{ background: "#f0f8f2", border: "1px solid #d5e8d8" }}>
+            <p className="text-xs mb-1" style={{ color: "#568265" }}>Credit</p>
+            <p className="text-sm font-semibold" style={{ color: "#237346" }}>₹{parseFloat(customer.total_credit || 0).toFixed(2)}</p>
           </div>
-          <div className="bg-red-500/10 rounded-xl p-3 text-center">
-            <p className="text-red-400/70 text-xs mb-1">Debit</p>
-            <p className="text-red-300 font-semibold">₹{parseFloat(customer.total_debit || 0).toFixed(2)}</p>
+          <div className="rounded-lg p-2 text-center" style={{ background: "#fff3f0", border: "1px solid #f0d7cf" }}>
+            <p className="text-xs mb-1" style={{ color: "#a76556" }}>Debit</p>
+            <p className="text-sm font-semibold" style={{ color: "#a33d2d" }}>₹{parseFloat(customer.total_debit || 0).toFixed(2)}</p>
           </div>
-          <div className={`rounded-xl p-3 text-center ${parseFloat(customer.net_balance) >= 0 ? "bg-green-500/10" : "bg-red-500/10"}`}>
-            <p className="text-white/50 text-xs mb-1">Net</p>
-            <p className={`font-semibold ${parseFloat(customer.net_balance) >= 0 ? "text-green-300" : "text-red-300"}`}>
+          <div className="rounded-lg p-2 text-center" style={{
+            background: parseFloat(customer.net_balance) >= 0 ? "#f0f8f2" : "#fff3f0",
+            border: `1px solid ${parseFloat(customer.net_balance) >= 0 ? "#d5e8d8" : "#f0d7cf"}`,
+          }}>
+            <p className="text-xs mb-1" style={{ color: "#8A705C" }}>Net</p>
+            <p className="text-sm font-semibold" style={{ color: parseFloat(customer.net_balance) >= 0 ? "#237346" : "#a33d2d" }}>
               ₹{parseFloat(customer.net_balance || 0).toFixed(2)}
             </p>
           </div>
         </div>
 
         {/* Transaction History */}
-        <div className="p-5">
-          <p className="text-white/50 text-xs uppercase tracking-wider mb-3">Transaction History</p>
+        <div className="p-4">
+          <p className="text-xs uppercase tracking-wider mb-3 font-semibold" style={{ color: "#8A705C" }}>Transaction History</p>
 
           {(customer.transactions || []).length === 0 ? (
-            <p className="text-white/30 text-sm text-center py-4">No transactions found</p>
+            <p className="text-sm text-center py-4" style={{ color: "#9b8778" }}>No transactions found</p>
           ) : (
-            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
               {customer.transactions.map((t, i) => (
-                <div key={i} className="flex items-center justify-between bg-white/5 rounded-xl px-4 py-3">
+                <div key={i} className="flex items-center justify-between rounded-lg px-3 py-2" style={{ background: "#faf2e6", border: "1px solid #f0e5d5" }}>
                   <div className="flex items-center gap-2 flex-wrap">
                     {/* Credit / Debit badge */}
                     <span className={`px-2 py-0.5 rounded-full text-xs border font-medium
-                      ${typeColor[t.type?.toLowerCase()] || "bg-white/10 text-white/60 border-white/10"}`}>
+                      ${typeColor[t.type?.toLowerCase()] || "bg-amber-50 text-amber-900 border-amber-200"}`}>
                       {t.type}
                     </span>
                     {/* Mode badge */}
                     {t.mode && (
                       <span className={`px-2 py-0.5 rounded-full text-xs border
-                        ${modeColor[t.mode?.toLowerCase()] || "bg-white/10 text-white/60 border-white/10"}`}>
+                        ${modeColor[t.mode?.toLowerCase()] || "bg-amber-50 text-amber-900 border-amber-200"}`}>
                         {t.mode}
                       </span>
                     )}
-                    <span className="text-white/40 text-xs">
+                    <span className="text-xs" style={{ color: "#8A705C" }}>
                       {new Date(t.created_at).toLocaleString("en-IN", {
                         day: "2-digit", month: "short",
                         hour: "2-digit", minute: "2-digit"
                       })}
                     </span>
                   </div>
-                  <span className={`font-semibold text-sm ${t.type === "credit" ? "text-green-300" : "text-red-300"}`}>
+                  <span className="font-semibold text-sm" style={{ color: t.type === "credit" ? "#237346" : "#a33d2d" }}>
                     {t.type === "credit" ? "+" : "-"}₹{parseFloat(t.amount).toFixed(2)}
                   </span>
                 </div>
