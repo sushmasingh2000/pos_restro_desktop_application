@@ -42,6 +42,7 @@ const POS = () => {
   const location = useLocation();
   const { type } = useParams();
   const table = location.state?.table;
+  const editingOrder = location.state?.editingOrder;
   const clickReady = React.useRef(false);
   // Per-menu-item option groups rarely change mid-shift — cache them so
   // clicking the same item again (very common — same drink ordered many
@@ -83,6 +84,10 @@ const POS = () => {
     const t = setTimeout(() => { clickReady.current = true; }, 800);
     return () => clearTimeout(t);
   }, []);
+
+  useEffect(() => {
+    setSelectedCategory("All");
+  }, [type]);
 
   // ── Fetch tables ──────────────────────────────────────────
   useEffect(() => {
@@ -131,8 +136,8 @@ const POS = () => {
   );
   const currentOrder = allOrders[activeOrderIndex];
 
-  const categories = data?.data?.result?.categories || [];
-  const itemsData = data?.data?.result?.menus || [];
+  const categories = React.useMemo(() => data?.data?.result?.categories || [], [data]);
+  const itemsData = React.useMemo(() => data?.data?.result?.menus || [], [data]);
 
   // Offline cache is user ke branch ke liye kabhi bana hi nahi (net jaane se
   // pehle kabhi online login/cache nahi hua) — blank screen ka matlab saaf bolo.
@@ -140,7 +145,7 @@ const POS = () => {
     if (data?.data?.offline && categories.length === 0 && itemsData.length === 0) {
       toast.error("Offline menu not available yet. Connect to the internet once and go online to download it.", { id: "offline-menu-empty" });
     }
-  }, [data]);
+  }, [data, categories.length, itemsData.length]);
 
   // ── Active item-specific offers (e.g. "Cappuccino @ ₹79 today") ──
   // Automatic — no coupon code needed. Backend already filters by
@@ -264,17 +269,44 @@ const POS = () => {
       } catch (e) { /* click pe per-item call chalega */ }
     })();
     return () => { cancelled = true; };
-  }, [data, orderFetching]);
+  }, [data, orderFetching, itemsData]);
 
   useEffect(() => {
-    setPreviousItems([]);
-    setAllOrders([]);
-    setOrderItems([]);
-    setSavedOrderId(null);
-    setExistingBillId(null);
-    setExistingBillNo(null);
+    const items = editingOrder?.items || [];
+    setPreviousItems(items);
+    setAllOrders(editingOrder ? [editingOrder] : []);
+    setOrderItems(items);
+    setSavedOrderId(editingOrder?.orderId || null);
+    setExistingBillId(editingOrder?.billId || null);
+    setExistingBillNo(editingOrder?.billNo || null);
     setActiveOrderIndex(0);
-  }, [type]);
+    setCustomerName(editingOrder?.customerName || "");
+    setCustomerPhone(editingOrder?.customerPhone || "");
+    setAddress(editingOrder?.customerAddress || "");
+    setCurrentOrderStatus(editingOrder?.status || "");
+  }, [type, editingOrder]);
+
+  useEffect(() => {
+    if (!editingOrder || itemsData.length === 0) return;
+
+    const addMenuMetadata = (orderItem) => {
+      const menuItem = itemsData.find(
+        (item) => String(item.dg09_menu_id) === String(orderItem.id)
+      );
+      if (!menuItem) return orderItem;
+
+      return {
+        ...orderItem,
+        tax_group_id: menuItem.dg09_tax_group_id || orderItem.tax_group_id || null,
+        basePrice: Number(menuItem.dg09_price || orderItem.basePrice || orderItem.price),
+        dg09_apply_charges: menuItem.dg09_apply_charges,
+        dg09_apply_discount: menuItem.dg09_apply_discount,
+      };
+    };
+
+    setOrderItems((items) => items.map(addMenuMetadata));
+    setPreviousItems((items) => items.map(addMenuMetadata));
+  }, [editingOrder, itemsData]);
 
   useEffect(() => {
     const orders = orderData?.data?.result?.orders;
@@ -336,7 +368,7 @@ const POS = () => {
       setCurrentOrderStatus(firstOrder.status || "");
       setActiveOrderIndex(0);
     }
-  }, [orderData]);
+  }, [orderData, itemsData]);
 
   const handleOrderTabSwitch = (index) => {
     const order = allOrders[index];
@@ -507,11 +539,15 @@ const POS = () => {
 
     setIsSubmitting(true);
     const newItems = orderItems.filter((item) => {
-      const prev = previousItems.find((p) => p.id === item.id);
+      const prev = previousItems.find(
+        (p) => p.id === item.id && p.dg09_name === item.dg09_name
+      );
       if (!prev) return true;
       return item.qty > prev.qty;
     }).map((item) => {
-      const prev = previousItems.find((p) => p.id === item.id);
+      const prev = previousItems.find(
+        (p) => p.id === item.id && p.dg09_name === item.dg09_name
+      );
       return {
         ...item,
         qty: prev ? item.qty - prev.qty : item.qty,
@@ -523,6 +559,7 @@ const POS = () => {
 
     try {
       const res = await apiConnectorPost(endpoint.add_update_order_api, {
+        orderId: type === "dine-in" ? null : savedOrderId,
         tableId: getTableId(),
         customerName: type === "delivery" || type === "take-away" ? customerName : "",
         customerPhone: type === "delivery" || type === "take-away" ? customerPhone : "",
@@ -740,7 +777,7 @@ const POS = () => {
         {/* LEFT — CATEGORIES */}
         <div className="w-[15%] h-full list_category_btnt">
           <div
-            className="list_items_btn"
+            className={`list_items_btn ${selectedCategory === "All" ? "gold_bg" : ""}`}
             onClick={() => setSelectedCategory("All")}
           >
             All
@@ -774,49 +811,7 @@ const POS = () => {
               />
             </div>
           </div>
-          {filteredItems.map((item) => {
-            const offer = offerByMenuId[item.dg09_menu_id];
-            return (
-              <div
-                key={item.dg09_menu_id}
-                onClick={() => addToOrder(item)}
-                className="main_card main_card_2"
-                style={offer ? { position: "relative", border: "1.5px solid #f59e0b" } : undefined}
-              >
-                {offer && (
-                  <span
-                    title={offer.name}
-                    style={{
-                      position: "absolute", top: -8, right: -8,
-                      background: "#f59e0b", color: "#fff",
-                      fontSize: 10, fontWeight: 700,
-                      padding: "2px 7px", borderRadius: 20,
-                      boxShadow: "0 2px 6px rgba(245,158,11,0.5)",
-                    }}
-                  >
-                    🔥 OFFER
-                  </span>
-                )}
-
-                {/* <img
-                  src={domain + item.dg09_image_url}
-                  alt={item.dg09_image_url}
-                  className="w-full h-16 object-cover rounded"
-                /> */}
-                <h6>{item.dg09_name}</h6>
-                {offer ? (
-                  <h3>
-                    <span style={{ textDecoration: "line-through", opacity: 0.5, fontSize: "0.75em", marginRight: 6 }}>
-                      ₹{Number(item.dg09_price).toFixed(2)}
-                    </span>
-                    ₹{Number(offer.price).toFixed(2)}
-                  </h3>
-                ) : (
-                  <h3>₹{Number(item.dg09_price).toFixed(2)}</h3>
-                )}
-              </div>
-            );
-          })}
+          {menuGrid}
         </div>
 
         {/* RIGHT — BILL PANEL */}

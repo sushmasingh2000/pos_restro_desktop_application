@@ -93,13 +93,15 @@ export default function PendingOrder() {
         status: order.dg06_status,
         type: order.dg06_order_type,
         items: (order.items || []).map((item) => ({
+          id: item.dg07_menu_id,
           dg09_name: item.dg07_menu_name_snapshot,
           price: Number(item.dg07_price || 0),
           tax_group_id: item.dg09_tax_group_id,
-          basePrice: parseFloat(item.dg07_base_price),
+          basePrice: Number(item.dg07_base_price || item.dg07_price || 0),
           qty: Number(item.dg07_quantity || 0),
           total: Number(item.dg07_total || 0),
-          globalRemark: item.dg07_global_remark,
+          qtyRemark: item.dg07_item_remark || "",
+          globalRemark: item.dg07_global_remark || "",
           predefinedRemarks: item.dg07_predefined_remark
             ? [item.dg07_predefined_remark]
             : [],
@@ -122,6 +124,23 @@ export default function PendingOrder() {
   }, [formattedOrders, search]);
 
   const handleView = (order) => {
+    if (order.type === "takeaway" || order.type === "delivery") {
+      const editingOrder = {
+        orderId: order.rawId,
+        uniqueId: order.orderId,
+        items: order.items,
+        billId: order.billId,
+        billNo: order.billNo,
+        status: order.status,
+        customerName: order.customerName,
+        customerPhone: order.customerPhone,
+        customerAddress: order.customerAddress,
+      };
+      const posType = order.type === "takeaway" ? "take-away" : "delivery";
+      navigate(`/pos/${posType}`, { state: { editingOrder } });
+      return;
+    }
+
     navigate("/bill", {
       state: {
         orderItems: order.items,

@@ -4,7 +4,7 @@ export default function BillItemsTable({ orderItems }) {
   return (
     <div className="main_table_container">
       <div className="overflow-x-auto" style={{ borderRadius: "14px" }}>
-        <table className="w-full">
+        <table className="w-full bill-items-table">
           <thead>
             <tr>
               <th>Item</th>
