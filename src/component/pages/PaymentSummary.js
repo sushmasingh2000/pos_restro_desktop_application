@@ -549,7 +549,8 @@ const PaymentLendingWallet = () => {
                               <th>Remaining</th>
                               <th>Status</th>
                               <th>Action</th>
-                              <th>Date</th>
+                              <th>Order Date</th>
+                              <th>Settled Date</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -571,6 +572,11 @@ const PaymentLendingWallet = () => {
                                     onClick={() => setSelectedCustomer(row)}
                                   /></td>
                                 <td >{row.order_date?.slice(0, 10)}</td>
+                                <td >
+                                  {row.status?.toLowerCase() === "settled" && row.payments?.length
+                                    ? new Date(row.payments[row.payments.length - 1].paid_at).toLocaleDateString("en-CA")
+                                    : "—"}
+                                </td>
                               </tr>
                             ))}
                           </tbody>

@@ -1,5 +1,5 @@
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "react-query";
 import { apiConnectorPost, apiConnectorGet } from "../../utils/APIConnector";
 import { endpoint } from "../../utils/APIRoutes";
@@ -127,6 +127,9 @@ const DoorDelivery = () => {
     paymentMethod: "",
     paymentStatus: "",
   });
+
+  // filter/search badalne par page 1 par wapas (warna purana page number khali aata hai)
+  useEffect(() => { setPage(1); }, [filters, search]);
 
   const { data, isLoading } = useQuery(
     ["orders", filters, page],
