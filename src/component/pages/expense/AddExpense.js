@@ -198,7 +198,14 @@ const AddExpenseModal = ({ isOpen, onClose, editExpense }) => {
             <Col md={6}>
               <div className="main_input">
                 <label>Date <span className="text-red-500">*</span></label>
-                <input type="date" name="date" value={formData.date} onChange={handleChange} required />
+                <input
+                  type="date"
+                  name="date"
+                  value={formData.date}
+                  onChange={handleChange}
+                  min={!isEdit ? new Date(Date.now() - 86400000).toISOString().slice(0, 10) : undefined}
+                  required
+                />
               </div>
             </Col>
             <Col md={6}>
