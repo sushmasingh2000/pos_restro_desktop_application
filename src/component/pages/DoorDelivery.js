@@ -138,7 +138,8 @@ const DoorDelivery = () => {
         ...filters,
         page,
         limit,
-        orderType: "delivery"
+        orderType: "delivery",
+        withRepeatCount: true, // is list me "Repeated Order" badge dikhta hai
       }),
     {
       keepPreviousData: true,

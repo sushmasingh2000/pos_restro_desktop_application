@@ -873,6 +873,7 @@ const validateForPrint = () => {
         orderId,
         status: "completed"
       });
+      let tableBlocked = null;
       if (orderType === "dine_in" && tableId) {
         const tableRes = await apiConnectorPost(endpoint.update_table_status_api, {
           tableId,
@@ -880,21 +881,40 @@ const validateForPrint = () => {
           status: "Available",
         });
         if (tableRes?.data?.code === "TABLE_HAS_UNBILLED_ORDER") {
-          toast.error(tableRes.data.message);
+          tableBlocked = tableRes.data;
         }
       }
 
-      toast.success(
-        isLending
-          ? `Due saved! Remaining: ₹${lendingRemaining}`
-          : isAdvance && advanceRemaining > 0
-            ? `Advance partially used! Due: ₹${advanceRemaining}`
-            : "Table closed successfully!"
-      );
+      // Pehle yahan gadbad thi: table block ho jane par bhi niche wala
+      // "Table closed successfully!" chal jata tha. Staff ko ek saath red error
+      // aur green success dono dikhte the, isliye wo samajh nahi pate the ki
+      // table band hua ya nahi — aur same button dobara-teesri baar dabate the.
+      // Ab dono me se sirf ek hi dikhega.
+      if (tableBlocked) {
+        toast.error(tableBlocked.message, { id: "table-unbilled", duration: 10000 });
+      } else {
+        toast.success(
+          isLending
+            ? `Due saved! Remaining: ₹${lendingRemaining}`
+            : isAdvance && advanceRemaining > 0
+              ? `Advance partially used! Due: ₹${advanceRemaining}`
+              : "Table closed successfully!"
+        );
+      }
 
      
       queryClient.refetchQueries("get_table");
       queryClient.invalidateQueries("panel_dashboard_main");
+
+      // Table close hone par sirf table + dashboard refresh hota tha. Pending
+      // Orders ki queries kahin invalidate nahi hoti thi — wo apne 30 sec timer
+      // ka intezaar karti thi. Rush hour me server slow hone par ye gap minute
+      // bhar ka ho jata tha aur staff ko lagta tha order phansa hua hai
+      // ("pending order showing still after closing the table").
+      window.dispatchEvent(new Event("orders-updated")); // PosTab ke DINE IN / PENDING badge
+      queryClient.invalidateQueries("pending-count");    // PendingOrder ke tab counts
+      queryClient.invalidateQueries("pending-orders");   // PendingOrder ki list
+
       navigate("/userdashboard");
 
     } catch (err) {

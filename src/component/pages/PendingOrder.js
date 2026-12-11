@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from "react";
-import { useQuery, useQueries } from "react-query";
+import React, { useState, useMemo, useEffect } from "react";
+import { useQuery, useQueryClient } from "react-query";
 import { apiConnectorPost, apiConnectorGet } from "../../utils/APIConnector";
 import { endpoint } from "../../utils/APIRoutes";
 import { useNavigate } from "react-router-dom";
@@ -10,6 +10,7 @@ export default function PendingOrder() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const limit = 8;
 
@@ -51,24 +52,37 @@ export default function PendingOrder() {
   const orders = data?.data?.result?.orders || [];
   const pagination = data?.data?.result?.pagination || {};
 
-  const countQueries = useQueries([
-    { queryKey: ["pending-count", "all"], queryFn: () => apiConnectorPost(endpoint.order_branch_status_api, { page: 1, limit: 1, status: ["pending"] }), refetchInterval: 30000 },
-    { queryKey: ["pending-count", "dine_in"], queryFn: () => apiConnectorPost(endpoint.order_branch_status_api, { page: 1, limit: 1, status: ["pending"], orderType: "dine_in" }), refetchInterval: 30000 },
-    { queryKey: ["pending-count", "takeaway"], queryFn: () => apiConnectorPost(endpoint.order_branch_status_api, { page: 1, limit: 1, status: ["pending"], orderType: "takeaway" }), refetchInterval: 30000 },
-    { queryKey: ["pending-count", "delivery"], queryFn: () => apiConnectorPost(endpoint.order_branch_status_api, { page: 1, limit: 1, status: ["pending"], orderType: "delivery" }), refetchInterval: 30000 },
-    { queryKey: ["pending-count", "table_qr"], queryFn: () => apiConnectorPost(endpoint.order_branch_status_api, { page: 1, limit: 1, status: ["pending"], qrOnly: true }), refetchInterval: 30000 },
-    { queryKey: ["pending-count", "qr_order"], queryFn: () => apiConnectorPost(endpoint.order_branch_status_api, { page: 1, limit: 1, status: ["pending"], takeawayQrOnly: true }), refetchInterval: 30000 },
-    // { queryKey: ["pending-count", "park"],     queryFn: () => apiConnectorPost(endpoint.order_branch_status_api, { page: 1, limit: 1, status: ["pending"], orderType: "park-items" }), refetchInterval: 30000 },
-  ]);
+  // Pehle yahan 6 alag API calls jaati thi (har tab ke count ke liye ek),
+  // har 30 sec par — aur har call pura orders+bills join chalati thi sirf
+  // pagination.total nikalne ke liye. Backend ka `-counts` endpoint ye saare
+  // 6 numbers ek hi query me de deta hai, isliye ab ek hi call jaati hai.
+  const { data: countsRes } = useQuery(
+    ["pending-count", "summary"],
+    () => apiConnectorPost(endpoint.order_branch_status_counts_api, { status: ["pending"] }),
+    { refetchInterval: 30000, keepPreviousData: true }
+  );
+  const c = countsRes?.data?.result || {};
+
+  // Order kahin bhi badle (bill/table close, naya KOT, cancel) to counts aur
+  // list turant refresh karo. Pehle sirf upar wala 30 sec ka timer tha, isliye
+  // table close karne ke baad bhi order "pending" me dikhta rehta tha. PosTab
+  // pehle se yahi event sunta hai — Bill.js, POS.js aur Cancel.js isko bhejte hain.
+  useEffect(() => {
+    const onOrdersUpdated = () => {
+      queryClient.invalidateQueries("pending-count");
+      queryClient.invalidateQueries("pending-orders");
+    };
+    window.addEventListener("orders-updated", onOrdersUpdated);
+    return () => window.removeEventListener("orders-updated", onOrdersUpdated);
+  }, [queryClient]);
 
   const tabCounts = {
-    "ALL SECTIONS": countQueries[0]?.data?.data?.result?.pagination?.total || 0,
-    "DINE IN": countQueries[1]?.data?.data?.result?.pagination?.total || 0,
-    "TAKE AWAY": countQueries[2]?.data?.data?.result?.pagination?.total || 0,
-    "DOOR DELIVERY": countQueries[3]?.data?.data?.result?.pagination?.total || 0,
-    "TABLE QR": countQueries[4]?.data?.data?.result?.pagination?.total || 0,
-    "QR ORDER": countQueries[5]?.data?.data?.result?.pagination?.total || 0,
-    // "PARK ITEMS":    countQueries[6]?.data?.data?.result?.pagination?.total || 0,
+    "ALL SECTIONS": c.all || 0,
+    "DINE IN": c.dine_in || 0,
+    "TAKE AWAY": c.takeaway || 0,
+    "DOOR DELIVERY": c.delivery || 0,
+    "TABLE QR": c.qr || 0,
+    "QR ORDER": c.qr_takeaway || 0,
   };
 
   // FORMAT ORDERS

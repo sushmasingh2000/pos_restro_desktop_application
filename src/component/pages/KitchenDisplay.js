@@ -6,7 +6,10 @@ import { endpoint } from "../../utils/APIRoutes";
 import Row from "react-bootstrap/Row";
 import Col from "react-bootstrap/Col";
 
-const POLL_MS = 4000;
+// 4 sec par ye akela screen 15 request/min bhejta tha — rush me sabse bada
+// load yahi tha. 8 sec par naya KOT zyada se zyada 8 sec late dikhega, jo
+// kitchen ke liye theek hai, aur load aadha ho jata hai.
+const POLL_MS = 8000;
 
 const CARD_COLORS = [
   {

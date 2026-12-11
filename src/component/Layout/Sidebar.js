@@ -53,7 +53,7 @@ export default function Sidebar() {
       </ul>
 
       
-      <div className="">
+      <div className="sidebar_profile">
         <UserProfileMenu
           apiGet={apiConnectorGet}
           apiPost={apiConnectorPost}

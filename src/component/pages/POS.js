@@ -38,6 +38,33 @@ let optionsBulkCache = { map: null, at: 0, key: null };
 const cacheKey = () => localStorage.getItem("token");
 const cacheFresh = (c) => !!c.map && c.key === cacheKey() && Date.now() - c.at < POS_STATIC_TTL;
 
+// Cart ka ek chhota "fingerprint". Isse pata chalta hai ki screen par jo
+// items hain wahi DB me bhi save hain ya nahi.
+//
+// Zaroorat kyun padi: "View Bill" sirf itna dekhta tha ki koi order save
+// hua tha ya nahi (savedOrderId). Ek baar order save ho gaya, uske baad
+// staff cart me item add/edit karke bina Save kiye bill khol leta tha. Tab
+// screen aur print to naye items se bante the (Bill.js location.state ke
+// orderItems se sab calculate karta hai), par DB me bill purane items se
+// banta tha — kyunki backend ka sp_generate_bill totals khud
+// dg07_order_items se nikalta hai aur frontend ka bheja total ignore karta
+// hai. Isi se total aur return amount alag-alag aa jaate the.
+//
+// Sirf wahi fields jo bill ke amount par asar daalte hain. Remark badalne
+// se bill nahi badalta, to usse bewajah block nahi karte.
+// price ko 2 decimal par fix karte hain: cart me price jod-ghata ke banti
+// hai (basePrice + option ka extra) to kabhi-kabhi 99.50000000000001 jaisi
+// float noise aa jaati hai, jabki DB DECIMAL(10,2) me 99.50 rakhta hai.
+// Bina fix kiye wo noise "items badal gaye" lagti.
+const itemsSignature = (items = []) =>
+  items
+    .map(
+      (i) =>
+        `${String(i.id)}:${Number(i.qty) || 0}:${(Number(i.price) || 0).toFixed(2)}`
+    )
+    .sort()
+    .join("|");
+
 const POS = () => {
   const location = useLocation();
   const { type } = useParams();
@@ -71,6 +98,11 @@ const POS = () => {
   const [kotPrintData, setKotPrintData] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [previousItems, setPreviousItems] = useState([]);
+  // Last save / load ke waqt cart kaisa tha. previousItems se kaam nahi
+  // chalta — wo sirf tab update hota hai jab naye item add hue ho
+  // (`if (!isReprint)` neeche), to qty GHATAKE save karne par wo purana hi
+  // reh jaata aur cart hamesha "unsaved" lagta.
+  const [savedItemsSig, setSavedItemsSig] = useState("");
   const [currentOrderStatus, setCurrentOrderStatus] = useState("");
 
 
@@ -274,6 +306,7 @@ const POS = () => {
   useEffect(() => {
     const items = editingOrder?.items || [];
     setPreviousItems(items);
+    setSavedItemsSig(itemsSignature(items));
     setAllOrders(editingOrder ? [editingOrder] : []);
     setOrderItems(items);
     setSavedOrderId(editingOrder?.orderId || null);
@@ -362,6 +395,7 @@ const POS = () => {
     if (firstOrder) {
       setOrderItems(firstOrder.items || []);
       setPreviousItems(firstOrder.items || []);
+      setSavedItemsSig(itemsSignature(firstOrder.items || []));
       setSavedOrderId(firstOrder.orderId || null);
       setExistingBillId(firstOrder.billId || null);
       setExistingBillNo(firstOrder.billNo || null);
@@ -374,6 +408,7 @@ const POS = () => {
     const order = allOrders[index];
     setActiveOrderIndex(index);
     setOrderItems(order.items);
+    setSavedItemsSig(itemsSignature(order.items));
     setSavedOrderId(order.orderId);
     setExistingBillId(order.billId);
     setExistingBillNo(order.billNo);
@@ -605,6 +640,10 @@ const POS = () => {
         client.refetchQueries("get_table");
 
         if (!isReprint) setPreviousItems([...orderItems]); // ← sirf naye items pe update
+        // Ye hamesha update hota hai (reprint/qty-ghatane par bhi), kyunki
+        // add-update-orders ko poora orderItems bheja gaya hai — DB ab cart
+        // ke saath match karta hai.
+        setSavedItemsSig(itemsSignature(orderItems));
 
         setKotPrintData({
           orderNo: orderUniqueNo,
@@ -651,6 +690,13 @@ const POS = () => {
   const handleOpenBill = () => {
     if (!orderItems.length) { toast.error("Please add items first", { id: 1 }); return; }
     if (!savedOrderId) { toast.error("Please save KOT first", { id: 1 }); return; }
+    // Order to save hai, par save ke BAAD cart badla gaya — aise me bill
+    // galat banta hai (screen naye items ka, DB purane items ka). Pehle
+    // Save KOT karao.
+    if (itemsSignature(orderItems) !== savedItemsSig) {
+      toast.error("Items changed — please Save KOT first", { id: 1 });
+      return;
+    }
     const uniqueId = currentOrder?.uniqueId
       || allOrders.find(o => o.orderId === savedOrderId)?.uniqueId
       || null;

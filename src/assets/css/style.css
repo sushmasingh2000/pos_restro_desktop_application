@@ -5397,3 +5397,57 @@ button.cancel_btn_main {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================
+   SIDEBAR PROFILE MENU FIX
+   ------------------------------------------------------------
+   Problem: profile card sidebar ke scroll me sabse neeche tha,
+   aur uska dropdown `top: calc(100% + 8px)` se NEECHE khulta tha
+   — yaani screen ke bahar. Isliye click karne par kuch dikhta
+   nahi tha, pehle scroll karna padta tha.
+
+   Fix: (1) card ko sidebar ke bottom par pin kar diya, to ab
+   scroll kiye bina hamesha dikhega. (2) dropdown ab card ke
+   UPAR khulta hai, niche nahi.
+
+   Upar ka koi rule hataya nahi gaya — ye sirf override hai.
+   ============================================================ */
+.main_sidebar {
+    display: flex;
+    flex-direction: column;
+}
+
+.main_sidebar .sidebar_links {
+    flex: 1 1 auto;
+    /* pehle 90px tha kyunki card ke liye jagah chhodni padti thi.
+       Ab card khud flow me pinned hai, to itni jagah nahi chahiye. */
+    padding-bottom: 12px;
+}
+
+.main_sidebar .sidebar_profile {
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 30;
+    background: #321806;
+    border-top: 1px solid #f0e5d51f;
+    padding: 10px 12px;
+}
+
+/* Dropdown card ke UPAR khule */
+.main_sidebar .sidebar_profile .profile-dropdown {
+    top: auto;
+    bottom: calc(100% + 8px);
+    animation: profileDropUp .15s ease;
+}
+
+@keyframes profileDropUp {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

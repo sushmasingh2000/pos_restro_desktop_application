@@ -35,7 +35,8 @@ const DineIn = () => {
         ...filters,
         page,
         limit,
-        orderType: "dine_in"
+        orderType: "dine_in",
+        withRepeatCount: true, // is list me "Repeated Order" badge dikhta hai
       }),
     {
       keepPreviousData: true,

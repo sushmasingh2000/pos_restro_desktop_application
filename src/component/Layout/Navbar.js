@@ -131,9 +131,13 @@ const Navbar = ({ toggleSidebar }) => {
     () =>
       (readLive ? apiConnectorPostLive : apiConnectorPost)(endpoint.order_branch_status_api, {
         status: ["customer_placed"],
+        withRepeatCount: true, // dropdown me "🔁 Repeated Order: N" dikhta hai
       }),
     {
-      refetchInterval: 10000,
+      // 10 sec se 20 sec — ye har page par chalta hai aur background me bhi,
+      // isliye server par sabse constant load isi ka tha. Naya order ab zyada
+      // se zyada 20 sec me dikhega.
+      refetchInterval: 20000,
       // Window background / covered ho tab bhi polling chale — warna naye
       // order ki notification tab aati thi jab staff window par wapas aata tha.
       refetchIntervalInBackground: true,
@@ -153,7 +157,8 @@ const Navbar = ({ toggleSidebar }) => {
   const { data: cancelData, refetch: refetchCancelRequests } = useQuery(
     ["pending_cancel_requests"],
     () => apiConnectorPost(endpoint.cancel_requests_api, {}),
-    { refetchInterval: 10000, refetchOnWindowFocus: true, enabled: isApprover }
+    // 10 sec se 20 sec — cancel request rare hai, itni tez polling ki zarurat nahi
+    { refetchInterval: 20000, refetchOnWindowFocus: true, enabled: isApprover }
   );
   const cancelRequests = isApprover ? cancelData?.data?.result?.requests || [] : [];
 
