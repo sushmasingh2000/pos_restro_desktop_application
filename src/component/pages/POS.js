@@ -91,6 +91,13 @@ const POS = () => {
   const [selectedItem, setSelectedItem] = useState(null);
   const [savedOrderId, setSavedOrderId] = useState(null);
   const cancelRequestPending = useCancelRequestStatus(savedOrderId) === "pending";
+  // Cancel request admin ke paas pending hai → jab tak approve/reject na ho,
+  // order me koi badlav nahi (item add/remove, qty, KOT update, bill).
+  const blockIfCancelPending = () => {
+    if (!cancelRequestPending) return false;
+    toast.error("Cancel request pending hai — admin ke approve/reject karne tak order edit nahi hoga", { id: "cancel-pending" });
+    return true;
+  };
   const [existingBillId, setExistingBillId] = useState(null);
   const [existingBillNo, setExistingBillNo] = useState(null);
   const [allOrders, setAllOrders] = useState([]);
@@ -418,6 +425,7 @@ const POS = () => {
 
   const addToOrder = async (item) => {
     if (!clickReady.current) return;
+    if (blockIfCancelPending()) return;
     try {
       const cached = itemOptionsCache.current[item.dg09_menu_id];
       const groups = cached
@@ -453,6 +461,7 @@ const POS = () => {
   };
 
   const addItemDirectly = (item, extraPrice, selections) => {
+    if (blockIfCancelPending()) return;
     // Agar aaj is item pe koi automatic "Item Special Price" offer active hai
     // (jaise "Cappuccino @ ₹79"), to wahi final price use karo — regular
     // price/tax calculation ko bypass karke, kyunki offer price already
@@ -528,10 +537,14 @@ const POS = () => {
 
   const updateQty = (id, name, qty) => {
     if (qty < 1) return;
+    if (blockIfCancelPending()) return;
     setOrderItems(orderItems.map((i) => (i.id === id && i.dg09_name === name ? { ...i, qty } : i)));
   };
 
-  const removeItem = (id, name) => setOrderItems(orderItems.filter((i) => !(i.id === id && i.dg09_name === name)));
+  const removeItem = (id, name) => {
+    if (blockIfCancelPending()) return;
+    setOrderItems(orderItems.filter((i) => !(i.id === id && i.dg09_name === name)));
+  };
 
   const getOrderTypeEnum = () => {
     if (type === "dine-in") return "dine_in";
@@ -546,6 +559,7 @@ const POS = () => {
   };
 
   const handleSaveKOT = async () => {
+    if (blockIfCancelPending()) return;
     if (!orderItems.length) { toast.error("Please add items first"); return; }
     if (isSubmitting) return;
 
@@ -688,6 +702,7 @@ const POS = () => {
 
   // ── Open Bill ─────────────────────────────────────────────
   const handleOpenBill = () => {
+    if (blockIfCancelPending()) return;
     if (!orderItems.length) { toast.error("Please add items first", { id: 1 }); return; }
     if (!savedOrderId) { toast.error("Please save KOT first", { id: 1 }); return; }
     // Order to save hai, par save ke BAAD cart badla gaya — aise me bill
@@ -939,7 +954,7 @@ const POS = () => {
                 </div>
                 <div className="cart-price">₹{(item.price || item.basePrice).toFixed(2)}</div>
                 <div className="cart-total">₹{((item.price || item.basePrice) * item.qty).toFixed(2)}</div>
-                <div className="edite_inf"><Edit onClick={() => { setSelectedItem(item); setShowQtyModal(true); }} /></div>
+                <div className="edite_inf"><Edit onClick={() => { if (blockIfCancelPending()) return; setSelectedItem(item); setShowQtyModal(true); }} /></div>
                 <div className="cart-del"><button onClick={() => removeItem(item.id, item.dg09_name)} >✕</button></div>
               </div>
             ))}
@@ -958,6 +973,12 @@ const POS = () => {
             </div>
           </div>
 
+          {cancelRequestPending && (
+            <div className="mx-3 my-1 px-3 py-2 rounded-lg text-sm font-semibold" style={{ background: "rgba(220,38,38,0.1)", border: "1px solid rgba(220,38,38,0.35)", color: "#dc2626" }}>
+              ⏳ Cancel request pending — admin ke approve/reject karne tak order lock hai
+            </div>
+          )}
+
           {savedOrderId && (
             <div className="ordr_lsitst ">
               KOT Saved — Order #{savedOrderId}
@@ -968,6 +989,8 @@ const POS = () => {
           <div className="mt-1 mb-3 flex flex-col gap-2 px-3">
             <button
               onClick={handleSaveKOT}
+              disabled={cancelRequestPending}
+              style={cancelRequestPending ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
               className="main_btn flex justify-center items-center "
             >
               {savedOrderId ? "Update KOT & Print" : "Save KOT & Print"}
@@ -975,6 +998,8 @@ const POS = () => {
 
             <button
               onClick={handleOpenBill}
+              disabled={cancelRequestPending}
+              style={cancelRequestPending ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
               className={`main_btn_2 flex justify-center items-center
                   ${savedOrderId
                   ? "gold_bg"
@@ -1002,7 +1027,7 @@ const POS = () => {
           onClose={() => setShowQtyModal(false)}
           item={selectedItem}
           orderItems={orderItems}
-          onUpdate={setOrderItems}
+          onUpdate={(items) => { if (blockIfCancelPending()) return; setOrderItems(items); }}
         />
         <ItemOptionsModal
           isOpen={showOptionsModal}

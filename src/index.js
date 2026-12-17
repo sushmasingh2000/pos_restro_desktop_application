@@ -10,6 +10,10 @@ import { Provider } from 'react-redux';
 import store, { persistor } from './Shared/redux/store/store';
 import { PersistGate } from 'redux-persist/integration/react';
 import 'bootstrap/dist/css/bootstrap.min.css';
+import { installClientLogger } from './utils/clientLogger';
+
+// Panel ke errors / atke API calls ka log (offline me bhi jama) — master panel ke Server Logs me
+installClientLogger();
  
 
 document.addEventListener("wheel", (event) => {

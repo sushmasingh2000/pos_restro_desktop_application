@@ -1,4 +1,5 @@
 import React from "react";
+import { logClientError } from "./utils/clientLogger";
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -12,6 +13,7 @@ class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, info) {
     console.error("App Error:", error, info.componentStack);
+    logClientError(`[SCREEN CRASH] ${error?.stack || error?.message || error}\n${info?.componentStack || ""}`);
   }
 
   render() {

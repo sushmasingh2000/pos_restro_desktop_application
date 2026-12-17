@@ -16,13 +16,18 @@ const CANCEL_REASONS = [
 
 // "pending" | "rejected" | null — staff ke cancel request ki current halat.
 // Modal aur Cancel buttons dono yahi use karte hain.
-export function useCancelRequestStatus(orderId) {
+// result = { status: cancel-request status, order_status: order ka asli status }
+export function useCancelRequestInfo(orderId) {
   const { data } = useQuery(
     ["cancel_request_status", orderId],
     () => apiConnectorPost(endpoint.cancel_request_status_api, { orderId }),
     { enabled: !!orderId, refetchInterval: 10000, refetchOnWindowFocus: true }
   );
-  return data?.data?.result?.status || null;
+  return data?.data?.result || {};
+}
+
+export function useCancelRequestStatus(orderId) {
+  return useCancelRequestInfo(orderId).status || null;
 }
 
 export default function CancelOrderModal({ isOpen, onClose, orderId, onCancelled }) {

@@ -10,7 +10,7 @@ import BillBreakdown from "./bill/BillBreakdown";
 import BillPaymentSection from "./bill/BillPaymentSection";
 import BillRightPanel from "./bill/BillRightPanel";
 import BillDeliverySection from "./bill/BillDeliverySection";
-import CancelOrderModal, { useCancelRequestStatus } from "./Cancel";
+import CancelOrderModal, { useCancelRequestInfo } from "./Cancel";
 
 export default function BillPage() {
   const location = useLocation();
@@ -102,7 +102,23 @@ export default function BillPage() {
 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const cancelRequestPending = useCancelRequestStatus(orderId) === "pending";
+  const cancelInfo = useCancelRequestInfo(orderId);
+  const cancelRequestPending = cancelInfo.status === "pending";
+  // Admin ne cancel approve kar diya → request status NULL ho jata hai, isliye
+  // order ka asli status bhi dekhte hain. Pehle isi gap me khuli Bill screen se
+  // "Close Table" cancelled order ko wapas completed kar deta tha.
+  const orderCancelled = cancelInfo.order_status === "cancelled";
+  const ORDER_CANCELLED_TOAST = "Ye order cancel ho chuka hai — ab bill ya table close nahi ho sakta";
+  // Cancel request pending hai → admin ke faisle tak bill save/print/close sab band.
+  const blockIfCancelPending = () => {
+    if (orderCancelled) {
+      toast.error(ORDER_CANCELLED_TOAST, { id: "order-cancelled" });
+      return true;
+    }
+    if (!cancelRequestPending) return false;
+    toast.error("Cancel request pending hai — admin ke approve/reject karne tak bill change nahi hoga", { id: "cancel-pending" });
+    return true;
+  };
 
   const validateCustomerPhone = () => {
     const phone = customer.phone.trim();
@@ -481,6 +497,7 @@ const validateForPrint = () => {
 
   // ── Coupon apply ──────────────────────────────────
   const applyCoupon = async (code) => {
+    if (blockIfCancelPending()) return;
     const c = (code || couponCode).trim();
     if (!c) return toast.error("Please enter coupon code!");
     if (code) setCouponCode(code);
@@ -642,6 +659,7 @@ const validateForPrint = () => {
 
   const handlePrintBill = async () => {
     if (loading) return;
+    if (blockIfCancelPending()) return;
     if (!validateForPrint()) return;
     setLoading(true);
 
@@ -737,7 +755,7 @@ const validateForPrint = () => {
             advance_used: isAdvance ? maxWalletUse : 0,
           }
         );
-        if (updRes?.data?.code === "BILL_ORDER_MISMATCH") {
+        if (updRes?.data?.code === "BILL_ORDER_MISMATCH" || updRes?.data?.code === "ORDER_CANCELLED") {
           toast.error(updRes.data.message);
           setLoading(false);
           return;
@@ -816,17 +834,35 @@ const validateForPrint = () => {
 
   const openCloseConfirm = () => {
     if (loading) return;
+    if (blockIfCancelPending()) return;
     if (!validateForClose()) return;
     setShowCloseConfirm(true);
   };
 
   const handleCloseTable = async () => {
     if (loading) return;
+    if (blockIfCancelPending()) return;
     if (!validateForClose()) return;
     setShowCloseConfirm(false);
     setLoading(true);
 
     try {
+      // Status 10 sec me ek baar refresh hota hai — close se theek pehle
+      // taaza status dekho, taaki abhi-abhi approve hua cancel na chhoote.
+      const freshStatus = await apiConnectorPost(endpoint.cancel_request_status_api, { orderId });
+      const fresh = freshStatus?.data?.result || {};
+      if (fresh.order_status === "cancelled" || fresh.status === "pending") {
+        toast.error(
+          fresh.order_status === "cancelled"
+            ? ORDER_CANCELLED_TOAST
+            : "Cancel request pending hai — admin ke approve/reject karne tak bill change nahi hoga",
+          { id: "order-cancelled" }
+        );
+        queryClient.invalidateQueries(["cancel_request_status", orderId]);
+        setLoading(false);
+        return;
+      }
+
       if (!savedBillId) {
         const billRes = await saveBill();
         if (!billRes?.data?.success) {
@@ -862,17 +898,24 @@ const validateForPrint = () => {
           }
         );
         // Bill kisi aur order ka nikla → table close mat karo (order bina bill ke reh jata)
-        if (updRes?.data?.code === "BILL_ORDER_MISMATCH") {
+        if (updRes?.data?.code === "BILL_ORDER_MISMATCH" || updRes?.data?.code === "ORDER_CANCELLED") {
           toast.error(updRes.data.message);
           setLoading(false);
           return;
         }
       }
     
-      await apiConnectorPost(endpoint.update_order_status_api, {
+      const statusRes = await apiConnectorPost(endpoint.update_order_status_api, {
         orderId,
         status: "completed"
       });
+      // Backend cancelled order ko completed nahi hone deta — table close yahin roko
+      if (statusRes?.data?.code === "ORDER_CANCELLED") {
+        toast.error(statusRes.data.message, { id: "order-cancelled" });
+        queryClient.invalidateQueries(["cancel_request_status", orderId]);
+        setLoading(false);
+        return;
+      }
       let tableBlocked = null;
       if (orderType === "dine_in" && tableId) {
         const tableRes = await apiConnectorPost(endpoint.update_table_status_api, {
@@ -1079,7 +1122,7 @@ const validateForPrint = () => {
           <button onClick={() => navigate(-1)} className="cancel_btn">
             Cancel
           </button>
-          {!isReprint && currentStatus !== "completed" && (
+          {!isReprint && currentStatus !== "completed" && !orderCancelled && (
             <button
               onClick={() => setShowCancelOrderModal(true)}
               className="cancel_btn"
@@ -1094,7 +1137,7 @@ const validateForPrint = () => {
             (orderType !== "delivery" || !isOnlineOrder || currentStatus === "out_for_delivery") && (
               <button
                 onClick={openCloseConfirm}
-                disabled={loading}
+                disabled={loading || cancelRequestPending || orderCancelled}
                 className="update_btn disabled:opacity-50"
                 style={{
                   background: "rgba(239,68,68,0.2)",
@@ -1104,6 +1147,8 @@ const validateForPrint = () => {
               >
                 {loading
                   ? "Processing..."
+                  : orderCancelled
+                    ? "Order Cancelled"
                   : isLending
                     ? "Save Due & Close"
                     : isAdvance && advanceRemaining > 0
@@ -1115,12 +1160,14 @@ const validateForPrint = () => {
             )}
 
           <button
-            onClick={() => setShowPreview(true)}
-            disabled={loading}
+            onClick={() => { if (blockIfCancelPending()) return; setShowPreview(true); }}
+            disabled={loading || cancelRequestPending || orderCancelled}
             className="update_btn disabled:opacity-50"
           >
             {loading
               ? "Saving..."
+              : orderCancelled
+                ? "Order Cancelled"
               : isReprint
                 ? "Reprint Bill"
                 : "Print Bill"}

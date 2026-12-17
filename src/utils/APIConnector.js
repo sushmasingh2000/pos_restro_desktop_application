@@ -1,6 +1,7 @@
 import axios from "axios";
 import { domain } from "../domain";
 import { getAppMode } from "./appMode";
+import { logApiResult } from "./clientLogger";
 
 // Must equal APIRoutes' domain, else the live→local replace() is a silent no-op.
 const LIVE_DOMAIN = domain;
@@ -88,7 +89,7 @@ const liveHeaders = () => ({
   "x-force-offline": "false",
 });
 
-export const apiConnectorGetLive = async (endpoint, params = {}) => {
+const raw_apiConnectorGetLive = async (endpoint, params = {}) => {
   try {
     return await axios.get(endpoint, { headers: liveHeaders(), params, timeout: 8000 });
   } catch (e) {
@@ -97,7 +98,7 @@ export const apiConnectorGetLive = async (endpoint, params = {}) => {
   }
 };
 
-export const apiConnectorPostLive = async (endpoint, reqBody) => {
+const raw_apiConnectorPostLive = async (endpoint, reqBody) => {
   try {
     return await axios.post(endpoint, reqBody, { headers: liveHeaders(), timeout: 8000 });
   } catch (e) {
@@ -106,7 +107,7 @@ export const apiConnectorPostLive = async (endpoint, reqBody) => {
   }
 };
 
-export const apiConnectorGet = async (endpoint, params = {}) => {
+const raw_apiConnectorGet = async (endpoint, params = {}) => {
   try {
     const response = await axios.get(getActiveEndpoint(endpoint), {
       headers: {
@@ -125,7 +126,7 @@ export const apiConnectorGet = async (endpoint, params = {}) => {
   }
 };
 
-export const apiConnectorPost = async (endpoint, reqBody) => {
+const raw_apiConnectorPost = async (endpoint, reqBody) => {
   try {
     const response = await axios.post(
       getActiveEndpoint(endpoint),
@@ -146,3 +147,20 @@ export const apiConnectorPost = async (endpoint, reqBody) => {
     };
   }
 };
+
+// Har API ka jawab clientLogger ko bhi dikhao — fail / atka ho to log ban jaata hai
+// (master panel → Server Logs). Jawab waisa hi wapas jaata hai, kuch nahi badalta.
+const withLog = (method, fn, resolveUrl) => async (endpoint, arg) => {
+  const result = await fn(endpoint, arg);
+  try {
+    logApiResult(method, resolveUrl(endpoint), result);
+  } catch {
+    /* ignore */
+  }
+  return result;
+};
+
+export const apiConnectorGet = withLog("GET", raw_apiConnectorGet, getActiveEndpoint);
+export const apiConnectorPost = withLog("POST", raw_apiConnectorPost, getActiveEndpoint);
+export const apiConnectorGetLive = withLog("GET", raw_apiConnectorGetLive, (e) => e);
+export const apiConnectorPostLive = withLog("POST", raw_apiConnectorPostLive, (e) => e);

@@ -15,6 +15,34 @@ function log(...args) {
   try { fs.appendFileSync(logFile, msg); } catch (e) { }
 }
 
+// Print fail ho to local backend ko batao — wahan se master panel ke "Server Logs"
+// me jaata hai (offline me jama rehta hai, internet aate hi upload). Baar-baar
+// same fail ho to wahan "×N baar" ginti ke saath ek hi entry banti hai.
+function reportPrintFailure(kind, ref, message) {
+  let mode = "online";
+  try { mode = require("electron").net.isOnline() ? "online" : "offline"; } catch (e) { }
+  axios.post("http://localhost:9036/api/v1/client-logs", {
+    device: { appVersion: app.getVersion() },
+    logs: [{
+      time: new Date().toISOString(),
+      level: "error",
+      mode,
+      message: `[PRINT FAIL] ${kind}${ref ? ` (${ref})` : ""}: ${message || "unknown error"}`,
+      route: "print",
+    }],
+  }, { timeout: 5000 }).catch(() => { /* local backend band — print-log.txt me to hai hi */ });
+}
+
+const withPrintLog = (kind, refOf, handler) => async (event, args) => {
+  const result = await handler(event, args);
+  if (result && result.success === false) {
+    let ref = "";
+    try { ref = refOf(args || {}); } catch (e) { }
+    reportPrintFailure(kind, ref, result.message);
+  }
+  return result;
+};
+
 // EPIPE error handle karo
 process.stdout.on('error', (err) => { if (err.code === 'EPIPE') return; });
 process.stderr.on('error', (err) => { if (err.code === 'EPIPE') return; });
@@ -759,7 +787,7 @@ function buildKotContent(p, kotData) {
 }
 
 // ✅ IPC — BILL PRINT
-ipcMain.handle("print-bill", async (event, { billData, token }) => {
+ipcMain.handle("print-bill", withPrintLog("Bill", (a) => (a.billData?.orderId ? `order ${a.billData.orderId}` : ""), async (event, { billData, token }) => {
   log("print-bill IPC received, orderId:", billData?.orderId);
   try {
     const printers = await fetchPrinters(token);
@@ -795,10 +823,10 @@ ipcMain.handle("print-bill", async (event, { billData, token }) => {
     log("print-bill top-level error:", err.message);
     return { success: false, message: err.message };
   }
-});
+}));
 
 // ✅ IPC — KOT PRINT
-ipcMain.handle("print-kot", async (event, { kotData, token }) => {
+ipcMain.handle("print-kot", withPrintLog("KOT", (a) => (a.kotData?.orderId ? `order ${a.kotData.orderId}` : ""), async (event, { kotData, token }) => {
   log("print-kot IPC received, orderId:", kotData?.orderId);
   try {
     const printers = await fetchPrinters(token);
@@ -827,7 +855,7 @@ ipcMain.handle("print-kot", async (event, { kotData, token }) => {
     log("print-kot top-level error:", err.message);
     return { success: false, message: err.message };
   }
-});
+}));
 
 // ✅ Due Statement print content builder
 function buildStatementContent(p, statementData) {
@@ -885,7 +913,7 @@ function buildStatementContent(p, statementData) {
 }
 
 // ✅ IPC — DUE STATEMENT PRINT
-ipcMain.handle("print-statement", async (event, { statementData, token }) => {
+ipcMain.handle("print-statement", withPrintLog("Due statement", (a) => a.statementData?.customer_name || "", async (event, { statementData, token }) => {
   log("print-statement IPC received, customer:", statementData?.customer_name);
   try {
     const printers = await fetchPrinters(token);
@@ -914,7 +942,7 @@ ipcMain.handle("print-statement", async (event, { statementData, token }) => {
     log("print-statement top-level error:", err.message);
     return { success: false, message: err.message };
   }
-});
+}));
 
 // ✅ IPC — Log file path frontend ko bata do
 ipcMain.handle("get-log-path", () => logFile);
@@ -923,4 +951,5 @@ ipcMain.handle("get-log-path", () => logFile);
 ipcMain.handle("get-device-info", () => ({
   hostname: os.hostname(),
   platform: os.platform(),
+  appVersion: app.getVersion(), // Server Logs me dikhe ki counter par kaunsa version hai
 }));
