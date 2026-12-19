@@ -31,8 +31,17 @@ export default function PendingOrder() {
     // "PARK ITEMS",
   ].filter(Boolean);
 
+  // Search pehle sirf current page (8 orders) me hota tha; ab backend ko
+  // jaata hai taaki dusre page ka pending order bhi mile. 400ms debounce.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
+    return () => clearTimeout(t);
+  }, [search]);
+  useEffect(() => { setPage(1); }, [debouncedSearch]);
+
   const getApiParams = (tab) => {
-    const base = { page, limit, status: ["pending"] };
+    const base = { page, limit, status: ["pending"], ...(debouncedSearch ? { search: debouncedSearch } : {}) };
     if (tab === "ALL SECTIONS") return base;
     if (tab === "TABLE QR") return { ...base, qrOnly: true };
     if (tab === "QR ORDER") return { ...base, takeawayQrOnly: true };
@@ -44,7 +53,7 @@ export default function PendingOrder() {
   };
 
   const { data, isLoading } = useQuery(
-    ["pending-orders", activeTab, page],
+    ["pending-orders", activeTab, page, debouncedSearch],
     () => apiConnectorPost(endpoint.order_branch_status_api, getApiParams(activeTab)),
     { keepPreviousData: true }
   );
@@ -93,7 +102,7 @@ export default function PendingOrder() {
       return {
         orderId: order.unique_order_id,
         rawId: order.dg06_order_id,
-        date: createdAt.toLocaleDateString(),
+        date: createdAt.toLocaleDateString("en-GB"),
         time: createdAt.toLocaleTimeString(),
         tableNo: order.dg05_table_name || order.dg06_table_id || "N/A",
         rawTableId: order.dg06_table_id,
@@ -132,10 +141,8 @@ export default function PendingOrder() {
 
   // SEARCH FILTER ONLY
   const filteredOrders = useMemo(() => {
-    return formattedOrders.filter((order) =>
-      order.orderId?.toLowerCase().includes(search.toLowerCase())
-    );
-  }, [formattedOrders, search]);
+    return formattedOrders; // search ab backend karta hai
+  }, [formattedOrders]);
 
   const handleView = (order) => {
     if (order.type === "takeaway" || order.type === "delivery") {

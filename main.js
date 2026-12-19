@@ -92,6 +92,9 @@ function startBackend() {
       ...envConfig,
       PORT: "9036",
       NODE_SKIP_PLATFORM_CHECK: "1",
+      // Local backend ka POS health report master panel ko batata hai ki
+      // counter par kaunsa app version chal raha hai
+      APP_VERSION: app.getVersion(),
     },
   });
 
@@ -162,7 +165,7 @@ function createWindow() {
   if (app.isPackaged) {
     mainWindow.loadFile(path.join(__dirname, "build/index.html"));
   } else {
-    mainWindow.loadURL("http://localhost:3001");
+    mainWindow.loadURL("http://localhost:3000");
   }
 
   setTimeout(() => {

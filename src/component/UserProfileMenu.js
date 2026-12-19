@@ -215,7 +215,7 @@ const ChangePasswordModal = ({ show, onClose, apiPost, changePasswordEndpoint })
 };
 
 // ── Main UserProfileMenu ──────────────────────────────────────────────
-const UserProfileMenu = ({ apiGet, apiPost, profileEndpoint, changePasswordEndpoint }) => {
+const UserProfileMenu = ({ apiGet, apiPost, profileEndpoint, changePasswordEndpoint, subtitle }) => {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -292,6 +292,9 @@ const UserProfileMenu = ({ apiGet, apiPost, profileEndpoint, changePasswordEndpo
         <div className="ba_mails"> {initials}</div>
         <div>
           <h6> {displayName}</h6>
+          {subtitle && (
+            <div style={{ fontSize: 11, opacity: 0.65, lineHeight: 1.2, marginTop: 2 }}>{subtitle}</div>
+          )}
         </div>
       </div>
 

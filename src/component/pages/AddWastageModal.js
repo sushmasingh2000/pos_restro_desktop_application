@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "react-query";
 import { apiConnectorGet, apiConnectorPost } from "../../utils/APIConnector";
 import { endpoint } from "../../utils/APIRoutes";
 import toast from "react-hot-toast";
+import SearchSelect from "../../Shared/SearchSelect";
 
 // Manual wastage — inventory item kharab ho gaya (fungus / seal gaya) to
 // quantity daal ke stock se ghata do, Wastage Report me bhi dikhega.
@@ -98,21 +99,16 @@ const AddWastageModal = ({ isOpen, onClose }) => {
               <label>
                 Product <span className="text-red-500">*</span>
               </label>
-              <select
+              <SearchSelect
                 value={productId}
-                onChange={(e) => {
-                  setProductId(e.target.value);
+                onChange={(v) => {
+                  setProductId(String(v));
                   setPacketsQty("");
                   setPiecesQty("");
                 }}
-              >
-                <option value="">-- Select Product --</option>
-                {products.map((p) => (
-                  <option key={p.dg011_inventory_id} value={p.dg011_inventory_id}>
-                    {p.dg011_name}
-                  </option>
-                ))}
-              </select>
+                placeholder="-- Select Product --"
+                options={products.map((p) => ({ value: p.dg011_inventory_id, label: p.dg011_name }))}
+              />
             </div>
 
             {product && (

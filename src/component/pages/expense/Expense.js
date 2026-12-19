@@ -9,8 +9,7 @@ import { endpoint } from "../../../utils/APIRoutes";
 import moment from "moment";
 import * as XLSX from "xlsx";
 import Pagination from "../../../Shared/Page";
-import Row from 'react-bootstrap/Row';
-import Col from 'react-bootstrap/Col';
+import SearchSelect from "../../../Shared/SearchSelect";
 
 
 const ExpenseManagementReport = () => {
@@ -129,54 +128,50 @@ const ExpenseManagementReport = () => {
        </div>
       </div>
 
-      {/* FILTERS */}
-      <Row className="items-end px-3 pb-3 pt-3">
-        <Col md={3}>
-          <div className="main_input mt-0">
-            <label>Start Date</label>
-            <input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)} />
-          </div>
-        </Col>
-        <Col md={3}>
-          <div className="main_input mt-0">
-            <label>End Date</label>
-            <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
-          </div>
-        </Col>
-        <Col md={3}>
-          <div className="main_input mt-0">
-            <label>Category</label>
-            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              <option value="">All Categories</option>
-              {categories.map((c) => (
-                <option key={c.dg024_expense_category_id} value={c.dg024_expense_category_id}>
-                  {c.dg024_name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </Col>
-        <Col md={3}>
-        {(startDate || endDate || categoryId) && (
-          <button className="cancel_btn_main" onClick={handleClearFilters}>Clear Filters</button>
-        )}
+      {/* FILTERS — sab ek hi line me: Start, End, Category (chhote), phir
+          Cash/Online total aur Clear Filters */}
+      <div className="flex flex-wrap items-end gap-3 px-3 pb-3 pt-3">
+        <div className="main_input mt-0" style={{ width: 170 }}>
+          <label>Start Date</label>
+          <input type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)} />
+        </div>
+        <div className="main_input mt-0" style={{ width: 170 }}>
+          <label>End Date</label>
+          <input type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} />
+        </div>
+        <div className="main_input mt-0" style={{ width: 190 }}>
+          <label>Category</label>
+          {/* Type karke dhoondho ya list se chuno */}
+          <SearchSelect
+            value={categoryId}
+            onChange={setCategoryId}
+            allLabel="All Categories"
+            placeholder="All Categories"
+            options={categories.map((c) => ({ value: c.dg024_expense_category_id, label: c.dg024_name }))}
+          />
+        </div>
 
-        {/* CASH vs ONLINE SPLIT */}
-        {Object.keys(paymentTotals).length > 0 && (
-          <div className="flex flex-wrap gap-2 ml-auto">
-            {Object.entries(paymentTotals).map(([mode, amount]) => (
-              <span
-                key={mode}
-                className="green_bg"
-                style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap" }}
-              >
-                {mode}: ₹{amount.toFixed(2)}
-              </span>
-            ))}
-          </div>
-        )}
-        </Col>
-      </Row>
+        <div className="flex flex-wrap items-center gap-2 ml-auto" style={{ minHeight: 44 }}>
+          {Object.entries(paymentTotals).map(([mode, amount]) => (
+            <span
+              key={mode}
+              className="green_bg"
+              style={{ fontSize: 12, padding: "6px 12px", whiteSpace: "nowrap" }}
+            >
+              {mode}: ₹{amount.toFixed(2)}
+            </span>
+          ))}
+          {(startDate || endDate || categoryId) && (
+            <button
+              onClick={handleClearFilters}
+              className="text-sm font-semibold"
+              style={{ color: "#8a4e22", whiteSpace: "nowrap" }}
+            >
+              ✕ Clear Filters
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* TABLE CONTAINER */}
       <div className="main_table_container  border-0" style={{borderRadius: '0px'}}>

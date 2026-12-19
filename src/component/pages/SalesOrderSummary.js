@@ -7,6 +7,7 @@ import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from "recharts";
 import DailyOrderChart from "../DailyOrderChart";
+import { Skeleton } from "@mui/material";
 
 const Card = ({ title, value }) => (
   <div className="relative p-4 rounded-2xl bg-white/10 backdrop-blur-xl border border-white/10 shadow-lg hover:scale-[1.02] transition overflow-hidden">
@@ -131,7 +132,41 @@ const SalesSummary = () => {
 
       {/* LOADING */}
       {isLoading ? (
-        <div className="text-center py-10 text-white/60">Loading data...</div>
+        // "Loading data..." ki jagah page jaisa hi dhaancha (skeleton)
+        <>
+          <Row>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Col xs={12} sm={6} md={3} className="mb-3" key={i}>
+                <div className="main_card">
+                  <Skeleton variant="rounded" animation="wave" width={46} height={46} />
+                  <Skeleton animation="wave" width="55%" height={44} sx={{ mt: 1.5 }} />
+                  <Skeleton animation="wave" width="70%" height={20} />
+                </div>
+              </Col>
+            ))}
+          </Row>
+          <div className="flex justify-between items-center mt-md-3 mb-3">
+            <Skeleton animation="wave" width={180} height={36} />
+            <div className="flex gap-3">
+              <Skeleton variant="rounded" animation="wave" width={200} height={44} />
+              <Skeleton variant="rounded" animation="wave" width={200} height={44} />
+            </div>
+          </div>
+          <Row>
+            <Col md={6} className="mb-4">
+              <div className="main_cards" style={{ padding: 16 }}>
+                <Skeleton animation="wave" width="40%" height={28} />
+                <Skeleton variant="rounded" animation="wave" height={260} sx={{ mt: 1 }} />
+              </div>
+            </Col>
+            <Col md={6} className="mb-4">
+              <div className="main_cards" style={{ padding: 16 }}>
+                <Skeleton animation="wave" width="40%" height={28} />
+                <Skeleton variant="rounded" animation="wave" height={260} sx={{ mt: 1 }} />
+              </div>
+            </Col>
+          </Row>
+        </>
       ) : (
         <>
           <Row>

@@ -41,7 +41,9 @@ export default function BillRightPanel({
   const inp = "";
 
   return (
-    <div className="w-96 p-5 pt-0 space-y-4 flex-shrink-0">
+    <div className="w-96 p-5 pt-0 space-y-4 flex-shrink-0 bill_right_panel">
+      <div className="bill_side_card space-y-4">
+      <div className="bill_side_card_title">👤 Customer</div>
       {/* Customer Search */}
       <div className="main_input">
         <label>
@@ -297,8 +299,11 @@ export default function BillRightPanel({
         </div>
       </div>
 
+      </div>
+
       {/* Discount */}
-      <div>
+      <div className="bill_side_card">
+        <div className="bill_side_card_title">🏷 Discount</div>
         <div className="flex gap-4 mb-3">
           {["percent", "coupon"].map((m) => {
             const blocked = m === "coupon" ? couponBlocked : discountBlocked;

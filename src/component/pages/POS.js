@@ -95,7 +95,7 @@ const POS = () => {
   // order me koi badlav nahi (item add/remove, qty, KOT update, bill).
   const blockIfCancelPending = () => {
     if (!cancelRequestPending) return false;
-    toast.error("Cancel request pending hai — admin ke approve/reject karne tak order edit nahi hoga", { id: "cancel-pending" });
+    toast.error("Cancel request pending — the order cannot be edited until the admin approves or rejects it", { id: "cancel-pending" });
     return true;
   };
   const [existingBillId, setExistingBillId] = useState(null);
@@ -150,7 +150,7 @@ const POS = () => {
     fetchTables();
   }, []);
 
-  const currentDateTime = new Date().toLocaleString();
+  const currentDateTime = new Date().toLocaleString("en-IN");
 
   // ── Fetch menu ────────────────────────────────────────────
   const { data } = useQuery(
@@ -975,7 +975,7 @@ const POS = () => {
 
           {cancelRequestPending && (
             <div className="mx-3 my-1 px-3 py-2 rounded-lg text-sm font-semibold" style={{ background: "rgba(220,38,38,0.1)", border: "1px solid rgba(220,38,38,0.35)", color: "#dc2626" }}>
-              ⏳ Cancel request pending — admin ke approve/reject karne tak order lock hai
+              ⏳ Cancel request pending — this order is locked until the admin approves or rejects it
             </div>
           )}
 

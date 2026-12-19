@@ -138,7 +138,7 @@ const Orders = () => {
     return {
       orderId: order.unique_order_id,
       rawId: order.dg06_order_id,
-      date: createdAt.toLocaleDateString(),
+      date: createdAt.toLocaleDateString("en-GB"),
       time: createdAt.toLocaleTimeString(),
       tableNo: order.dg05_table_name || order.dg06_table_id || "N/A",
       rawTableId: order.dg06_table_id,
@@ -213,7 +213,7 @@ const Orders = () => {
         const d = new Date(o.dg06_created_at);
         return {
           "S.No": i + 1, "Order ID": o.unique_order_id,
-          "Date": d.toLocaleDateString(), "Time": d.toLocaleTimeString(),
+          "Date": d.toLocaleDateString("en-GB"), "Time": d.toLocaleTimeString(),
           "Type": o.dg06_order_type, "Table No": o.dg05_table_name || o.dg06_table_id || "N/A",
           "SubTotal": Number(o.dg06_subtotal || 0),
           "Discount": Number(o.bill_discount ?? o.dg06_discount ?? 0),

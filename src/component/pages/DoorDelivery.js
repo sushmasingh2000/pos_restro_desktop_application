@@ -128,15 +128,24 @@ const DoorDelivery = () => {
     paymentStatus: "",
   });
 
+  // Search pehle sirf current page me filter hota tha (dusre page/date ka order
+  // "nahi mila" dikhata tha). Ab backend ko jaata hai; 400ms debounce.
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search.trim()), 400);
+    return () => clearTimeout(t);
+  }, [search]);
+
   // filter/search badalne par page 1 par wapas (warna purana page number khali aata hai)
-  useEffect(() => { setPage(1); }, [filters, search]);
+  useEffect(() => { setPage(1); }, [filters, debouncedSearch]);
 
   const { data, isLoading } = useQuery(
-    ["orders", filters, page],
+    ["orders", filters, page, debouncedSearch],
     () =>
       apiConnectorPost(endpoint.order_branch_status_api, {
         ...filters,
         page,
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
         limit,
         orderType: "delivery",
         withRepeatCount: true, // is list me "Repeated Order" badge dikhta hai
@@ -156,7 +165,7 @@ const DoorDelivery = () => {
       orderId: order.unique_order_id,
       rawId: order.dg06_order_id,
 
-      date: createdAt.toLocaleDateString(),
+      date: createdAt.toLocaleDateString("en-GB"),
       time: createdAt.toLocaleTimeString(),
 
       tableNo: order.dg05_table_name || order.dg06_table_id || "N/A",
@@ -181,9 +190,7 @@ const DoorDelivery = () => {
     };
   });
 
-  const filtered = formattedOrders.filter((o) =>
-    o.orderId?.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = formattedOrders; // search ab backend karta hai
 
   const handleView = (order) => {
     navigate("/bill", {
@@ -230,7 +237,7 @@ const DoorDelivery = () => {
         const d = new Date(o.dg06_created_at);
         return {
           "S.No": i + 1, "Order ID": o.unique_order_id,
-          "Date": d.toLocaleDateString(), "Time": d.toLocaleTimeString(),
+          "Date": d.toLocaleDateString("en-GB"), "Time": d.toLocaleTimeString(),
           "Customer": o.dg06_customer_name || "--",
           "Phone": o.dg06_customer_phone || "--",
           "SubTotal": Number(o.dg06_subtotal || 0),
@@ -365,9 +372,6 @@ const DoorDelivery = () => {
                 </tr>
               ) : (
                 formattedOrders
-                  .filter((order) =>
-                    order.orderId.toString().includes(search)
-                  )
                   .map((order, index) => (
                     <tr
                       key={order.orderId}

@@ -40,7 +40,7 @@ function OrderDetailModal({ order, onConfirm, onCancel, onClose, showActions }) 
               Order #{order.unique_order_id}
             </div>
             <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-              {new Date(order.dg06_created_at).toLocaleString()} · QR Scan
+              {new Date(order.dg06_created_at).toLocaleString("en-IN")} · QR Scan
               {order.dg06_table_id && ` · ${order.dg05_table_name || `Table ${order.dg06_table_id}`}`}
             </div>
           </div>

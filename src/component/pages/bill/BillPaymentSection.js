@@ -15,7 +15,8 @@ export default function BillPaymentSection({
   returnAmt,
 }) {
   return (
-    <>
+    <div className="bill_side_card bill_payment_card space-y-3">
+      <div className="bill_side_card_title">💳 Payment</div>
       {/* Given / Return — always visible */}
       <div className="grid grid-cols-2 gap-3">
         <div className="main_input">
@@ -285,6 +286,6 @@ export default function BillPaymentSection({
           );
         })()}
       </div>
-    </>
+    </div>
   );
 }

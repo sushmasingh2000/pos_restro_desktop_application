@@ -108,7 +108,7 @@ export default function BillPage() {
   // order ka asli status bhi dekhte hain. Pehle isi gap me khuli Bill screen se
   // "Close Table" cancelled order ko wapas completed kar deta tha.
   const orderCancelled = cancelInfo.order_status === "cancelled";
-  const ORDER_CANCELLED_TOAST = "Ye order cancel ho chuka hai — ab bill ya table close nahi ho sakta";
+  const ORDER_CANCELLED_TOAST = "This order has been cancelled — the bill or table can no longer be closed";
   // Cancel request pending hai → admin ke faisle tak bill save/print/close sab band.
   const blockIfCancelPending = () => {
     if (orderCancelled) {
@@ -116,7 +116,7 @@ export default function BillPage() {
       return true;
     }
     if (!cancelRequestPending) return false;
-    toast.error("Cancel request pending hai — admin ke approve/reject karne tak bill change nahi hoga", { id: "cancel-pending" });
+    toast.error("Cancel request pending — the bill cannot be changed until the admin approves or rejects it", { id: "cancel-pending" });
     return true;
   };
 
@@ -855,7 +855,7 @@ const validateForPrint = () => {
         toast.error(
           fresh.order_status === "cancelled"
             ? ORDER_CANCELLED_TOAST
-            : "Cancel request pending hai — admin ke approve/reject karne tak bill change nahi hoga",
+            : "Cancel request pending — the bill cannot be changed until the admin approves or rejects it",
           { id: "order-cancelled" }
         );
         queryClient.invalidateQueries(["cancel_request_status", orderId]);
@@ -1012,15 +1012,13 @@ const validateForPrint = () => {
       >
         {/* ═══ LEFT — Bill breakdown ═══ */}
         <div className="flex-1 p-3 border-r border-white/10 space-y-4">
-          {isReprint && (
+          {/* "Bill already saved" wali line hata di (header me Bill # pehle se
+              dikhta hai) — sirf baaki paisa ho tab ye dabba dikhe */}
+          {isReprint && reprintRemainingDue > 0 && (
             <div className=" main_bill_payment">
-              ⟳ Bill already saved ({savedBillNo || `Bill #${savedBillId}`}) —
-              Reprint bill or close table?
-              {reprintRemainingDue > 0 && (
-                <div className="mt-2 text-red-300 font-bold text-base">
-                  Remaining Due: ₹{reprintRemainingDue.toFixed(2)}
-                </div>
-              )}
+              <div className="text-red-300 font-bold text-base">
+                Remaining Due: ₹{reprintRemainingDue.toFixed(2)}
+              </div>
             </div>
           )}
 

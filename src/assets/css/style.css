@@ -5451,3 +5451,80 @@ button.cancel_btn_main {
         transform: translateY(0);
     }
 }
+
+/* POS — category list ki apni scroll (zyada categories par poora page
+   neeche khisakta tha aur menu items upar chale jaate the) */
+.main_take_away .list_category_btnt {
+    overflow-y: auto;
+    max-height: 100%;
+    min-height: 0;
+    /* scroll hota rahe par scrollbar dikhe nahi */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.main_take_away .list_category_btnt::-webkit-scrollbar {
+    display: none;
+    width: 0;
+}
+
+/* POS — zyada menu items hone par grid ki rows dab jaati thi (card par
+   overflow:hidden hai, isliye card ki min height 0 maani jaati thi) aur
+   price kat jaata tha. Card apni poori height lega, baaki scroll hoga. */
+.main_take_away .main_card.main_card_2 {
+    min-height: max-content;
+}
+
+/* POS menu grid — har row apne card jitni oonchi (pehle rows dab jaati thi
+   aur cards ek dusre ke upar chadh jaate the) */
+.main_take_away > .grid {
+    grid-auto-rows: max-content;
+}
+
+/* ── Bill Summary — dayein taraf Customer / Discount ke alag dabbe ──
+   (naam alag rakha hai: purana .bill_card class doosri jagah use hota hai) */
+.bill_right_panel { padding-top: 12px; }
+.bill_side_card {
+    background: #fffcf8;
+    border: 1px solid #eadcc8;
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 2px 8px rgba(58, 28, 5, 0.05);
+}
+.bill_side_card .bill_side_card_title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #3a1c05;
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+    border-bottom: 1px dashed #eadcc8;
+}
+/* Customer dabba header se chipak raha tha (.pt-0 upar wala padding hata deta hai) */
+.bill_right_panel > .bill_side_card:first-child {
+    margin-top: 16px;
+}
+
+/* Bill Summary — Payment ka dabba (Customer/Discount jaisa) */
+.bill_payment_card .payment_method_btn {
+    padding: 8px 18px;
+    border: 1px solid #eadcc8;
+    border-radius: 10px;
+    transition: all .15s;
+}
+.bill_payment_card .payment_method_btn:hover {
+    border-color: #c98b4b;
+}
+.bill_payment_card .main_btn {
+    width: 100%;
+    background: transparent;
+    color: #8a4e22;
+    border: 1.5px dashed #c98b4b;
+    box-shadow: none;
+}
+.bill_payment_card .main_btn:hover {
+    background: #fff4e5;
+}
+/* Payment dabba upar Grand Total se chipak raha tha (fieldset display:contents
+   ki wajah se parent ka space-y gap isko nahi milta) */
+.bill_payment_card {
+    margin-top: 16px;
+}

@@ -55,7 +55,7 @@ const POS = () => {
     fetchTables();
   }, []);
 
-  const currentDateTime = new Date().toLocaleString();
+  const currentDateTime = new Date().toLocaleString("en-IN");
 
   // ── Fetch menu ────────────────────────────────────────────
   const { data } = useQuery(

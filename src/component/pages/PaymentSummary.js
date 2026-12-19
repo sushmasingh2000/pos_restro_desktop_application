@@ -8,6 +8,7 @@ import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis
 import { FaEye } from "react-icons/fa"
 import Row from "react-bootstrap/esm/Row";
 import Col from "react-bootstrap/esm/Col";
+import { Skeleton } from "@mui/material";
 
 const Card = ({ title, value, color = "purple" }) => {
   const colorMap = {
@@ -396,7 +397,30 @@ const PaymentLendingWallet = () => {
 
 
       {isLoading ? (
-        <div className="text-center py-16 text-white/50">Loading data...</div>
+        // "Loading data..." ki jagah page jaisa dhaancha (skeleton) — 4 cards + 2 chart
+        <>
+          <Row className="p-4 pt-0">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Col md={3} sm={6} xs={12} className="mb-3 md:mb-0" key={i}>
+                <div className="main_card">
+                  <Skeleton variant="rounded" animation="wave" width={46} height={46} />
+                  <Skeleton animation="wave" width="55%" height={44} sx={{ mt: 1.5 }} />
+                  <Skeleton animation="wave" width="70%" height={20} />
+                </div>
+              </Col>
+            ))}
+          </Row>
+          <Row className="p-4 pt-0">
+            {Array.from({ length: 2 }).map((_, i) => (
+              <Col md={6} className="mb-3 md:mb-0" key={i}>
+                <div className="main_cards" style={{ padding: 16 }}>
+                  <Skeleton animation="wave" width="40%" height={28} />
+                  <Skeleton variant="rounded" animation="wave" height={260} sx={{ mt: 1 }} />
+                </div>
+              </Col>
+            ))}
+          </Row>
+        </>
       ) : (
         <>
           {/* PAYMENT TAB */}

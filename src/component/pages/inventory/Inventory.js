@@ -4,6 +4,7 @@ import { apiConnectorGet } from "../../../utils/APIConnector";
 import { endpoint } from "../../../utils/APIRoutes";
 import AddStockModal from "./AddStockModal";
 import Pagination from "../../../Shared/Page";
+import SearchSelect from "../../../Shared/SearchSelect";
 
 // Panel view of inventory: read-only product list + "Add Stock" only.
 // Creating, editing or deleting inventory products stays admin-only —
@@ -92,14 +93,14 @@ const Inventory = () => {
         </div>
         <div className="main_input mt-0">
           <label>Category</label>
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
-            <option value="">All Categories</option>
-            {categories.map((c) => (
-              <option key={c.dg023_inventory_category_id} value={c.dg023_inventory_category_id}>
-                {c.dg023_name}
-              </option>
-            ))}
-          </select>
+          {/* Type karke dhoondho ya list se chuno */}
+          <SearchSelect
+            value={categoryFilter}
+            onChange={(v) => setCategoryFilter(v === "" ? "" : String(v))}
+            allLabel="All Categories"
+            placeholder="All Categories"
+            options={categories.map((c) => ({ value: c.dg023_inventory_category_id, label: c.dg023_name }))}
+          />
         </div>
         {(search || categoryFilter) && (
           <button className="cancel_btn" onClick={() => { setSearch(""); setCategoryFilter(""); }}>
@@ -158,7 +159,7 @@ const Inventory = () => {
                     <td>{formatQty(product.dg011_current_stock, product)}</td>
                     <td>
                       {product.last_stock_added_at
-                        ? new Date(product.last_stock_added_at).toLocaleDateString()
+                        ? new Date(product.last_stock_added_at).toLocaleDateString("en-GB")
                         : "—"}
                     </td>
                     <td>

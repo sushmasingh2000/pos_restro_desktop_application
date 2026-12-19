@@ -207,9 +207,13 @@ const Navbar = ({ toggleSidebar }) => {
     }
   }, []);
 
+  const isDesktopApp = typeof window !== "undefined" && !!window.electronAPI;
+
   return (
     <>
-    {rawOnline === false && appMode === "online" && (
+    {/* Offline mode sirf desktop app me chalta hai (local backend wahi hota hai) —
+        browser me ye banner/button dikhane ka koi matlab nahi */}
+    {isDesktopApp && rawOnline === false && appMode === "online" && (
       <div style={{
         display: "flex", alignItems: "center", justifyContent: "center", gap: 12,
         background: "#fef3c7", borderBottom: "1px solid #f59e0b",

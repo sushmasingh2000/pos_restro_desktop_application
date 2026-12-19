@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 
 import { NavLink, useNavigate } from "react-router-dom";
 import DashboardIcon from "@mui/icons-material/Dashboard";
@@ -18,6 +19,18 @@ export default function Sidebar() {
     navigate("/");
   }
   const role = localStorage.getItem("role");
+
+  // Profile ke neeche app version — desktop me Electron se asli version,
+  // browser me sirf "Web" (wahan version ka matlab nahi)
+  const isDesktopApp = typeof window !== "undefined" && !!window.electronAPI;
+  const [appVersion, setAppVersion] = useState("");
+  useEffect(() => {
+    if (!isDesktopApp) return;
+    window.electronAPI.getDeviceInfo?.()
+      .then((info) => setAppVersion(info?.appVersion || ""))
+      .catch(() => {});
+  }, [isDesktopApp]);
+
   return (
     <aside className="main_sidebar w-64 h-screen sticky top-0 overflow-y-auto  text-white relative">
       <div className="sidebar_logo">
@@ -59,6 +72,7 @@ export default function Sidebar() {
           apiPost={apiConnectorPost}
           profileEndpoint={endpoint.user_profile_api}
           changePasswordEndpoint={endpoint.change_password_api}
+          subtitle={isDesktopApp ? (appVersion ? `Version ${appVersion}` : "") : "Web version"}
         />
       </div>
 

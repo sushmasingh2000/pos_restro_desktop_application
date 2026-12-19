@@ -4,6 +4,8 @@ import { apiConnectorGet, apiConnectorPost } from "../../../utils/APIConnector";
 import { endpoint } from "../../../utils/APIRoutes";
 import Row from 'react-bootstrap/Row';
 import Col from 'react-bootstrap/Col';
+import SearchSelect from "../../../Shared/SearchSelect";
+import toast from "react-hot-toast";
 
 const AddExpenseModal = ({ isOpen, onClose, editExpense }) => {
   const queryClient = useQueryClient();
@@ -112,6 +114,9 @@ const AddExpenseModal = ({ isOpen, onClose, editExpense }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     if (addExpenseMutation.isLoading || updateExpenseMutation.isLoading) return;
+    // Pehle <select required> browser khud rok deta tha — naye dropdown me ye check yahan
+    if (!formData.category) return toast.error("Select a category!");
+    if (!formData.product) return toast.error("Select a product!");
     isEdit ? updateExpenseMutation.mutate() : addExpenseMutation.mutate();
   };
 
@@ -146,36 +151,25 @@ const AddExpenseModal = ({ isOpen, onClose, editExpense }) => {
             <Col md={6}>
               <div className="main_input">
                 <label>Category <span className="text-red-500">*</span></label>
-                <select name="category" value={formData.category} onChange={handleChange} required>
-                  <option value="">Select Category</option>
-                  {categories.map((cat) => (
-                    <option key={cat.dg024_expense_category_id} value={cat.dg024_expense_category_id} >
-                      {cat.dg024_name}
-                    </option>
-                  ))}
-                </select>
+                <SearchSelect
+                  value={formData.category}
+                  onChange={(v) => handleChange({ target: { name: "category", value: String(v) } })}
+                  placeholder="Select Category"
+                  options={categories.map((cat) => ({ value: cat.dg024_expense_category_id, label: cat.dg024_name }))}
+                />
               </div>
             </Col>
             {/* PRODUCT — cascades based on selected category */}
             <Col md={6}>
               <div className="main_input">
                 <label>Product <span className="text-red-500">*</span></label>
-                <select
-                  name="product"
+                <SearchSelect
                   value={formData.product}
-                  onChange={handleChange}
+                  onChange={(v) => handleChange({ target: { name: "product", value: String(v) } })}
                   disabled={!formData.category}
-                  required
-                >
-                  <option value="">
-                    {formData.category ? "Select Product" : "Select a category first"}
-                  </option>
-                  {products.map((p) => (
-                    <option key={p.dg051_expense_product_id} value={p.dg051_expense_product_id}>
-                      {p.dg051_name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={formData.category ? "Select Product" : "Select a category first"}
+                  options={products.map((p) => ({ value: p.dg051_expense_product_id, label: p.dg051_name }))}
+                />
               </div>
             </Col>
             <Col md={6}>

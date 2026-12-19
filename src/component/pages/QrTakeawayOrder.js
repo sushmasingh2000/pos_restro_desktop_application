@@ -40,7 +40,7 @@ function OrderDetailModal({ order, onConfirm, onCancel, onClose, showActions }) 
               Order #{order.unique_order_id}
             </div>
             <div style={{ fontSize: 12, color: "#64748b", marginTop: 2 }}>
-              {new Date(order.dg06_created_at).toLocaleString()} · QR Order (Takeaway)
+              {new Date(order.dg06_created_at).toLocaleString("en-IN")} · QR Order (Takeaway)
             </div>
           </div>
           <button

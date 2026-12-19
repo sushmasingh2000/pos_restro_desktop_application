@@ -1,5 +1,5 @@
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "react-query";
 import { apiConnectorGet, apiConnectorPost } from "../../utils/APIConnector";
@@ -73,10 +73,21 @@ const CustomerLedger = () => {
   // a race where a fast typist would briefly see a stale, partially-filtered
   // list (whichever request happened to resolve last) instead of the correct
   // match set.
+  //
+  // Par khaali q par backend sirf naye 50 customers deta hai, isliye 51va /
+  // purana customer search me milta hi nahi tha. Ab typed text (400ms
+  // debounce) backend ko bhi jaata hai, jo poore table me naam/phone dhoondta
+  // hai. Race ka dar nahi: react-query har q ka data apni key par rakhta hai,
+  // aur neeche wala client filter abhi type ho rahe text se mila deta hai.
+  const [debouncedQ, setDebouncedQ] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQ(phone.trim()), 400);
+    return () => clearTimeout(t);
+  }, [phone]);
   const { data: allData } = useQuery(
-    ["all_customers"],
-    () => apiConnectorGet(`${endpoint.customer_search_api}?q=`),
-    { refetchOnWindowFocus: false }
+    ["all_customers", debouncedQ],
+    () => apiConnectorGet(`${endpoint.customer_search_api}?q=${encodeURIComponent(debouncedQ)}`),
+    { refetchOnWindowFocus: false, keepPreviousData: true }
   );
   const allCustomers = allData?.data?.result || [];
   const filteredCustomers = phone.trim()
