@@ -95,6 +95,9 @@ function startBackend() {
       // Local backend ka POS health report master panel ko batata hai ki
       // counter par kaunsa app version chal raha hai
       APP_VERSION: app.getVersion(),
+      // Offline DB + logs yahan (AppData\Roaming\restro-panel) — install
+      // folder har update par naya banta hai aur wahan rakhi file mit jaati thi
+      POS_DATA_DIR: app.getPath("userData"),
     },
   });
 
@@ -248,6 +251,8 @@ async function fetchPrinters(token) {
       const localDbPath = app.isPackaged
         ? path.join(process.resourcesPath, "backend", "config", "localdatabase")
         : path.join(__dirname, "..", "backend", "config", "localdatabase");
+      // Backend jaisi hi file padho (AppData wali), install folder wali nahi
+      if (!process.env.POS_DATA_DIR) process.env.POS_DATA_DIR = app.getPath("userData");
       const localDB = require(localDbPath);
       // Jo id khuli hai usi branch ke printer (token me branch_id hota hai);
       // us branch ka na mile tabhi koi bhi saved printer.

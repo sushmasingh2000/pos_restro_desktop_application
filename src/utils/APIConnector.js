@@ -42,11 +42,13 @@ export const cacheLoginLocally = (endpoint, reqBody) => {
 // LOCAL_DOMAIN pe seedha jaata hai, appMode se independent.
 export const triggerLocalCacheNow = async () => {
   try {
-    await axios.post(`${LOCAL_DOMAIN}/api/v1/cache-now`, {}, {
+    const r = await axios.post(`${LOCAL_DOMAIN}/api/v1/cache-now`, {}, {
       headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       timeout: 15000,
     });
-    return true;
+    // "Invalid token" (status 0) = user save nahi hua — safal mat maano
+    // (app start par local backend ko net ka pata abhi na ho tab aisa aata hai)
+    return r?.data?.status !== 0;
   } catch (e) {
     return false;
   }
@@ -77,13 +79,21 @@ export const triggerLocalSyncNow = async () => {
 let redirectingToLogin = false;
 const handleInvalidToken = (response) => {
   if (response?.data?.message !== "Invalid token") return false;
-  if (getAppMode() === "offline") return false;
+  // Offline me bhi: local file me ye user save hi nahi (jaise update ke baad)
+  // to kuch nahi dikhta tha — ab login page par bhejo aur wajah batao
+  const wasOffline = getAppMode() === "offline";
   if (!redirectingToLogin) {
     redirectingToLogin = true;
     const mode = localStorage.getItem("app_mode");
     localStorage.clear();
     sessionStorage.clear();
     if (mode) localStorage.setItem("app_mode", mode);
+    if (wasOffline) {
+      localStorage.setItem(
+        "login_notice",
+        "Session not found for offline mode. Please connect to the internet and log in once."
+      );
+    }
     window.location.hash = "#/";
     window.location.reload();
   }

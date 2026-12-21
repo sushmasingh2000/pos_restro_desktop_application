@@ -87,13 +87,33 @@ const Navbar = ({ toggleSidebar }) => {
   // App khulte hi (pehle se logged-in session ke liye bhi) online + internet
   // hone par ek baar local cache seed karo — warna jis user ne "Start Offline
   // Order" kabhi dabaya hi nahi, uska menu/tables local mein hota hi nahi.
+  // App khulte waqt local backend ko chalu hone me ~10-20 sec lagte hain —
+  // pehli koshish aksar usse pehle chali jaati thi, fail hoti thi aur phir
+  // kabhi nahi hoti. Tab offline file me user save hi nahi hota (khaas kar
+  // update ke baad) aur net jaate hi "Invalid token". Ab safal hone tak har
+  // 10 sec me dobara (max ~5 min).
   const cacheSeededRef = useRef(false);
   useEffect(() => {
     if (cacheSeededRef.current) return;
     if (appMode !== "online" || !rawOnline) return;
     if (!localStorage.getItem("token")) return;
     cacheSeededRef.current = true;
-    triggerLocalCacheNow();
+    let tries = 0;
+    let timer = null;
+    let stopped = false;
+    let succeeded = false;
+    const attempt = async () => {
+      if (stopped || !localStorage.getItem("token")) return;
+      const ok = await triggerLocalCacheNow();
+      if (ok) succeeded = true;
+      else if (!stopped && ++tries < 30) timer = setTimeout(attempt, 10000);
+    };
+    attempt();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      if (!succeeded) cacheSeededRef.current = false; // safal nahi hua tha — agli baar phir koshish
+    };
   }, [appMode, rawOnline]);
 
   const { data: subData } = useQuery(

@@ -36,6 +36,15 @@ const Login = ({ role = "staff" }) => {
   const [showPassword, setShowPassword] = useState(false);
   const isPasswordMode = loginMode === "password";
 
+  // Offline me "Invalid token" ke baad yahan bheja gaya ho to wajah dikhao
+  useEffect(() => {
+    const notice = localStorage.getItem("login_notice");
+    if (notice) {
+      localStorage.removeItem("login_notice");
+      toast.error(notice, { duration: 10000, id: "login-notice" });
+    }
+  }, []);
+
   useEffect(() => {
     apiConnectorGet(endpoint.login_mode_api).then((res) => {
       const mode = res?.data?.login_mode;
