@@ -90,6 +90,66 @@ const POS = () => {
   const [showQtyModal, setShowQtyModal] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [savedOrderId, setSavedOrderId] = useState(null);
+
+  // Naye order ka pakka number (clientRef). "Save KOT" ka jawab net atakne se
+  // na aaye aur staff dobara Save dabaye, to wahi number jaata hai — live
+  // naya order banane ki jagah wahi pehla order update karta hai (double nahi).
+  // Table / type / customer badle ya cart khaali ho to naya number.
+  const newOrderRef = React.useRef(null);
+  const newOrderRefReused = React.useRef(false); // number "atke order" se aaya?
+
+  // "Atka hua" order yaad rakhna: Save ka jawab hi nahi aaya (net gaya) to
+  // pata nahi live par bana ya nahi. Staff screen badal ke (ya offline mode
+  // me) wahi table/customer ka order dobara daale, to wahi number bhejo —
+  // live / sync usse pehla order pehchan ke usi ko update karte hain (double nahi).
+  const UNCERTAIN_KEY = "uncertain_new_orders";
+  const UNCERTAIN_TTL_MS = 3 * 60 * 60 * 1000;
+  const uncertainKey = () =>
+    type === "dine-in" ? `dine-in|${table || ""}` : `${type}|${(customerPhone || "").trim()}`;
+  const readUncertain = () => {
+    try {
+      const all = JSON.parse(localStorage.getItem(UNCERTAIN_KEY) || "{}");
+      const now = Date.now();
+      Object.keys(all).forEach((k) => { if (!all[k]?.at || now - all[k].at > UNCERTAIN_TTL_MS) delete all[k]; });
+      return all;
+    } catch (_) {
+      return {};
+    }
+  };
+  // Cart ki pehchaan (item x qty). Takeaway/delivery me key sirf phone hai —
+  // bina phone wale do alag walk-in ki key ek hi ("take-away|") hoti, to
+  // doosre customer ka order pehle wale atke order ke items mita deta. Ab atka
+  // number tabhi dobara lagta hai jab cart bhi wahi ho (yani wahi order dobara).
+  const cartSig = () =>
+    orderItems.map((i) => `${i.id}x${i.qty}`).sort().join(",");
+  const rememberUncertain = (ref, key = uncertainKey(), sig = cartSig()) => {
+    const all = readUncertain();
+    all[key] = { ref, sig, at: Date.now() };
+    localStorage.setItem(UNCERTAIN_KEY, JSON.stringify(all));
+  };
+  const forgetUncertain = () => {
+    const all = readUncertain();
+    delete all[uncertainKey()];
+    localStorage.setItem(UNCERTAIN_KEY, JSON.stringify(all));
+  };
+
+  const getNewOrderRef = () => {
+    if (!newOrderRef.current) {
+      const entry = readUncertain()[uncertainKey()];
+      const saved = entry?.ref;
+      const sameCart = type === "dine-in" || entry?.sig === cartSig(); // dine-in: table ka order waise bhi ek hi
+      if (saved && /^[a-f0-9]{40}$/.test(saved) && sameCart) {
+        newOrderRef.current = saved;
+        newOrderRefReused.current = true;
+      } else {
+        newOrderRefReused.current = false;
+        const bytes = new Uint8Array(20);
+        window.crypto.getRandomValues(bytes);
+        newOrderRef.current = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      }
+    }
+    return newOrderRef.current;
+  };
   const cancelRequestPending = useCancelRequestStatus(savedOrderId) === "pending";
   // Cancel request admin ke paas pending hai → jab tak approve/reject na ho,
   // order me koi badlav nahi (item add/remove, qty, KOT update, bill).
@@ -558,6 +618,23 @@ const POS = () => {
     return null;
   };
 
+  // Table / customer ka KHULA order screen par khul gaya (savedOrderId mila) —
+  // ab "atka number" ki zarurat nahi; warna wahi customer baad me naya order
+  // de to wo is khule order ke items mita deta.
+  useEffect(() => {
+    if (savedOrderId) forgetUncertain();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedOrderId]);
+
+  // Doosra table / type / customer ya khaali cart = doosra order → naya number
+  useEffect(() => {
+    newOrderRef.current = null;
+    newOrderRefReused.current = false;
+  }, [table, type, customerPhone]);
+  useEffect(() => {
+    if (!orderItems.length) { newOrderRef.current = null; newOrderRefReused.current = false; }
+  }, [orderItems.length]);
+
   const handleSaveKOT = async () => {
     if (blockIfCancelPending()) return;
     if (!orderItems.length) { toast.error("Please add items first"); return; }
@@ -606,9 +683,25 @@ const POS = () => {
     // ── Koi naya item nahi — sirf reprint karo ──
     const isReprint = newItems.length === 0;
 
+    let sentRef = null;
+    let sentKey;
+    let sentSig;
     try {
+      const sendOrderId = type === "dine-in" ? null : savedOrderId;
+      // Number request se PEHLE pakad lo — 20 sec ke wait me staff table /
+      // customer badal de to bhi yahi number yaad rakhna hai.
+      sentRef = !savedOrderId ? getNewOrderRef() : null;
+      const sentRefReused = !!sentRef && newOrderRefReused.current;
+      sentKey = uncertainKey(); // wait ke dauraan table/customer/cart badle to bhi bheja hua hi yaad rahe
+      sentSig = cartSig();
       const res = await apiConnectorPost(endpoint.add_update_order_api, {
-        orderId: type === "dine-in" ? null : savedOrderId,
+        orderId: sendOrderId,
+        // Sirf naye order par (jab tak live se order id nahi mili)
+        ...(sentRef ? { clientRef: sentRef, clientRefReused: sentRefReused } : {}),
+        // Dine-in: kaunsa order is screen par khula hai (ya null = table khaali
+        // dekhi thi). Beech me doosre device ne isi table par order daala ho to
+        // live server usko mitane ki jagah save rok deta hai.
+        ...(type === "dine-in" ? { expectedOrderId: savedOrderId ?? null } : {}),
         tableId: getTableId(),
         customerName: type === "delivery" || type === "take-away" ? customerName : "",
         customerPhone: type === "delivery" || type === "take-away" ? customerPhone : "",
@@ -641,6 +734,8 @@ const POS = () => {
           setExistingBillNo(null);
         }
         setSavedOrderId(orderId);
+        forgetUncertain(); // is table/customer ka order ab pakka live par hai
+        newOrderRef.current = null; // order ban gaya — agla naya order naya number lega
         await apiConnectorPost(endpoint.generate_kot_api, { orderId });
 
         if (type === "dine-in" && table) {
@@ -689,10 +784,20 @@ const POS = () => {
           status: "pending" || "preparing"
         });
       } else {
-        toast.error(res?.data?.message || "Failed to save KOT");
+        // Server ka jawab hi nahi aaya (net / timeout) — naya order shayad live
+        // par ban gaya ho. Number yaad rakho taaki dobara daalne par double na bane.
+        if (!res?.data && sentRef) rememberUncertain(sentRef, sentKey, sentSig);
+        if (res?.data?.code === "TABLE_HAS_NEWER_ORDER") {
+          // Kuch save nahi hua — doosre device ka order bacha hai. Staff table
+          // dobara khole (latest items dikhenge) aur apne items phir se jode.
+          toast.error(res.data.message, { duration: 10000, id: "table-newer-order" });
+        } else {
+          toast.error(res?.data?.message || "Failed to save KOT");
+        }
       }
     } catch (err) {
       console.error(err);
+      if (sentRef) rememberUncertain(sentRef, sentKey, sentSig);
       toast.error("Failed to save KOT");
     }
     finally {

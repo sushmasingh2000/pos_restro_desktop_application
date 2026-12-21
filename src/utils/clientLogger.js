@@ -91,7 +91,8 @@ export const logApiResult = (method, url, result) => {
   const body = result.data;
   if (status >= 500) {
     logClientError(`API ${status}: ${body?.message || "Server error"}`, { method, url, status });
-  } else if (body && body.success === false && body.message) {
+  } else if (body && body.success === false && body.message && !body.offline) {
+    // offline:true = "internet chahiye" wala jaanbujh kar diya jawab, galti nahi
     logClientError(`API failed: ${body.message}`, { method, url, status }, "warn");
   }
 };
@@ -120,7 +121,8 @@ const flush = async () => {
   try {
     if (isDesktop()) {
       try {
-        await axios.post(`${LOCAL_DOMAIN}/api/v1/client-logs`, body, { timeout: 5000 });
+        // token saath — local backend log par sahi user/branch likhe
+        await axios.post(`${LOCAL_DOMAIN}/api/v1/client-logs`, body, { headers, timeout: 5000 });
         ok = true;
       } catch {
         /* local backend band — neeche live try */

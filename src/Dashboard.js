@@ -536,6 +536,11 @@ const Dashboard = () => {
   return (
     <div className="main_dashboard">
       {/* ── Dynamic Sales Stats ── */}
+      {mainData?.data?.offline && (
+        <div style={{ fontSize: 13, color: "#8a5a2b", margin: "0 0 8px 4px" }}>
+          {mainData.data.message || "Dashboard needs internet."}
+        </div>
+      )}
       <Row className="">
         {summaryStats.map((s) => (
           <Col xl={3} lg={6} md={6} sm={6} className="mb-3" key={s.label}>

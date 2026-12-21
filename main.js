@@ -18,7 +18,7 @@ function log(...args) {
 // Print fail ho to local backend ko batao — wahan se master panel ke "Server Logs"
 // me jaata hai (offline me jama rehta hai, internet aate hi upload). Baar-baar
 // same fail ho to wahan "×N baar" ginti ke saath ek hi entry banti hai.
-function reportPrintFailure(kind, ref, message) {
+function reportPrintFailure(kind, ref, message, token) {
   let mode = "online";
   try { mode = require("electron").net.isOnline() ? "online" : "offline"; } catch (e) { }
   axios.post("http://localhost:9036/api/v1/client-logs", {
@@ -30,7 +30,7 @@ function reportPrintFailure(kind, ref, message) {
       message: `[PRINT FAIL] ${kind}${ref ? ` (${ref})` : ""}: ${message || "unknown error"}`,
       route: "print",
     }],
-  }, { timeout: 5000 }).catch(() => { /* local backend band — print-log.txt me to hai hi */ });
+  }, { timeout: 5000, headers: token ? { Authorization: `Bearer ${token}` } : {} }).catch(() => { /* local backend band — print-log.txt me to hai hi */ });
 }
 
 const withPrintLog = (kind, refOf, handler) => async (event, args) => {
@@ -38,7 +38,7 @@ const withPrintLog = (kind, refOf, handler) => async (event, args) => {
   if (result && result.success === false) {
     let ref = "";
     try { ref = refOf(args || {}); } catch (e) { }
-    reportPrintFailure(kind, ref, result.message);
+    reportPrintFailure(kind, ref, result.message, args?.token);
   }
   return result;
 };
@@ -249,9 +249,25 @@ async function fetchPrinters(token) {
         ? path.join(process.resourcesPath, "backend", "config", "localdatabase")
         : path.join(__dirname, "..", "backend", "config", "localdatabase");
       const localDB = require(localDbPath);
-      const [[row]] = await localDB.query(
-        "SELECT data FROM offline_printer_config LIMIT 1"
-      );
+      // Jo id khuli hai usi branch ke printer (token me branch_id hota hai);
+      // us branch ka na mile tabhi koi bhi saved printer.
+      let branchId = null;
+      try {
+        const payload = JSON.parse(Buffer.from(String(token || "").split(".")[1] || "", "base64").toString("utf8"));
+        branchId = payload?.branch_id ?? null;
+      } catch (e) { }
+      let row;
+      if (branchId != null) {
+        [[row]] = await localDB.query(
+          "SELECT data FROM offline_printer_config WHERE branch_id = ? LIMIT 1",
+          { replacements: [branchId] }
+        );
+      }
+      if (!row?.data) {
+        [[row]] = await localDB.query(
+          "SELECT data FROM offline_printer_config LIMIT 1"
+        );
+      }
       if (row?.data) {
         const printers = JSON.parse(row.data);
         log("Cached printer use ho raha hai —", printers.length, "printers");

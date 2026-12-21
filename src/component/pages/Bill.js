@@ -29,6 +29,26 @@ export default function BillPage() {
     isOnlineOrder = false,
   } = location.state || {};
 
+  // ── Table ka naam (id nahi) ────────────────────────
+  // Kai pages (offline lists) naam ki jagah table ka andar wala id bhejte hain
+  // (jaise 13 = "Table 1"). Naam na mile to table list se khud dhoondho —
+  // offline mein bhi chalta hai (local backend cached tables deta hai).
+  const passedName = tableId != null ? tableNameMap[tableId] : null;
+  const hasRealName = passedName && String(passedName) !== String(tableId);
+  const [fetchedTableName, setFetchedTableName] = useState(null);
+  useEffect(() => {
+    if (!tableId || hasRealName) return;
+    let alive = true;
+    apiConnectorPost(endpoint.table_branch_api)
+      .then((res) => {
+        const t = (res?.data?.result || []).find((x) => String(x.dg05_table_id) === String(tableId));
+        if (alive && t?.dg05_table_name) setFetchedTableName(t.dg05_table_name);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [tableId, hasRealName]);
+  const tableLabel = hasRealName ? passedName : fetchedTableName || tableId;
+
   // ── Customer ──────────────────────────────────────
   const [customerSearch, setCustomerSearch] = useState("");
   const [customerList, setCustomerList] = useState([]);
@@ -696,7 +716,7 @@ const validateForPrint = () => {
             upi_payee_name: branch.upi_payee_name || "",
             uniqueOrderId: billUniqueOrderId || uniqueOrderId || orderId,
             billNo: billRes.data.billNo,
-            table_no: tableId ? tableNameMap[tableId] || tableId : null,
+            table_no: tableId ? tableLabel : null,
             date_time: billDateTime,
             tax_breakdown: taxBreakdown,
             charge_breakdown: chargeBreakdown,
@@ -777,7 +797,7 @@ const validateForPrint = () => {
         billNo: finalBillNo || finalBillId,
         uniqueOrderId: billUniqueOrderId || uniqueOrderId || orderId,
         orderId,
-        table_no: tableId ? tableNameMap[tableId] || tableId : null,
+        table_no: tableId ? tableLabel : null,
         date_time: new Date().toLocaleString("en-IN"),
         tax_breakdown: taxBreakdown,
         charge_breakdown: chargeBreakdown,
@@ -998,7 +1018,7 @@ const validateForPrint = () => {
                   ? ` • Bill #${savedBillId}`
                   : ""}
               {orderType === "dine_in" && tableId
-                ? ` • Table: ${tableNameMap[tableId] || tableId}`
+                ? ` • Table: ${tableLabel}`
                 : ""}
             </p>
           </div>
@@ -1191,7 +1211,7 @@ const validateForPrint = () => {
           customer_name: customer.name,
           customer_phone: customer.phone,
           billNo: billUniqueOrderId || uniqueOrderId || savedBillNo,
-          table_no: tableId ? tableNameMap[tableId] || tableId : null,
+          table_no: tableId ? tableLabel : null,
           date_time: new Date().toLocaleString("en-IN"),
           items: orderItems.map((i) => ({
             name: i.dg09_name,

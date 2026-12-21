@@ -7,6 +7,16 @@ import { logApiResult } from "./clientLogger";
 const LIVE_DOMAIN = domain;
 const LOCAL_DOMAIN = 'http://localhost:9036';
 
+// Pehle koi time limit nahi tha — net adha chal raha ho to "Save KOT" /
+// "Print Bill" minuton tak ghoomta rehta tha aur staff dobara dabata tha.
+// Reports (GET) bhaari ho sakti hain isliye unko zyada samay.
+const GET_TIMEOUT_MS = 30000;
+const POST_TIMEOUT_MS = 20000;
+// Reports / dashboard / ledger / list pages: badi date range me 30 sec se zyada
+// lag sakta hai — inpar koi time limit nahi (0 = axios me no timeout).
+const REPORT_URL_RE = /\/api\/v1\/(dashboard|[a-z-]*report|customer-ledger|get-expenses|lending-all|lending-payments)/i;
+const timeoutFor = (endpoint, ms) => (REPORT_URL_RE.test(String(endpoint || "")) ? 0 : ms);
+
 // Routing now follows the manually-set app mode (staff switches it explicitly
 // via the banner/button), not the raw navigator.onLine signal — avoids silent
 // switching when the network flickers.
@@ -115,6 +125,8 @@ const raw_apiConnectorGet = async (endpoint, params = {}) => {
         "x-force-offline": getAppMode() === "offline" ? "true" : "false",
       },
       params: params,
+      // Net atka ho to screen hamesha "Loading/Saving..." par na ghoome
+      timeout: timeoutFor(endpoint, GET_TIMEOUT_MS),
     });
     if (handleInvalidToken(response)) return;
     return response;
@@ -136,6 +148,7 @@ const raw_apiConnectorPost = async (endpoint, reqBody) => {
           Authorization: `Bearer ${localStorage.getItem("token")}`,
           "x-force-offline": getAppMode() === "offline" ? "true" : "false",
         },
+        timeout: timeoutFor(endpoint, POST_TIMEOUT_MS),
       }
     );
     if (handleInvalidToken(response)) return;
