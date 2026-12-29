@@ -15,6 +15,7 @@ import { Col } from "react-bootstrap";
 import Row from 'react-bootstrap/Row';
 import ItemOptionsModal from "./ItemOptionsModal";
 import { domain } from "../../domain";
+import { mergeCart, pickBase } from "../../utils/mergeCart";
 
 function formatReceiptDateTime() {
   const now = new Date();
@@ -64,6 +65,18 @@ const itemsSignature = (items = []) =>
     )
     .sort()
     .join("|");
+
+// Server ko bheje jane wale items
+const toRequestItems = (items) =>
+  items.map((item) => ({
+    menu_id: item.id,
+    menu_name: item.dg09_name,
+    quantity: item.qty,
+    price: item.price,
+    qtyRemark: item.qtyRemark || "",
+    globalRemark: item.globalRemark || "",
+    predefinedRemarks: item.predefinedRemarks || [],
+  }));
 
 const POS = () => {
   const location = useLocation();
@@ -170,6 +183,16 @@ const POS = () => {
   // (`if (!isReprint)` neeche), to qty GHATAKE save karne par wo purana hi
   // reh jaata aur cart hamesha "unsaved" lagta.
   const [savedItemsSig, setSavedItemsSig] = useState("");
+  // Order screen par khulte / pichhle save ke waqt ke items. Save ke saath jaate
+  // hain, taaki doosre device ne beech me order badla ho to server pakad le.
+  const baseItems = React.useRef([]);
+  // Wo save jinka jawab nahi aaya (net / server) — pahunche ya nahi, pata nahi
+  const unconfirmedCarts = React.useRef([]);
+  const markSaved = (items) => {
+    setSavedItemsSig(itemsSignature(items));
+    baseItems.current = items;
+    unconfirmedCarts.current = [];
+  };
   const [currentOrderStatus, setCurrentOrderStatus] = useState("");
 
 
@@ -373,7 +396,7 @@ const POS = () => {
   useEffect(() => {
     const items = editingOrder?.items || [];
     setPreviousItems(items);
-    setSavedItemsSig(itemsSignature(items));
+    markSaved(items);
     setAllOrders(editingOrder ? [editingOrder] : []);
     setOrderItems(items);
     setSavedOrderId(editingOrder?.orderId || null);
@@ -408,6 +431,71 @@ const POS = () => {
     setPreviousItems((items) => items.map(addMenuMetadata));
   }, [editingOrder, itemsData]);
 
+  // Server ka order item → cart ka item
+  const toCartItem = (item, status) => {
+    const menuItem = itemsData.find(m => m.dg09_menu_id === item.dg07_menu_id);
+    return {
+      id: item.dg07_menu_id,
+      dg09_name: item.dg07_menu_name_snapshot,
+      qty: item.dg07_quantity,
+      tax_group_id: menuItem?.dg09_tax_group_id || null,        // ← menu se lo
+      basePrice: parseFloat(menuItem?.dg09_price || item.dg07_price),  // ← menu se lo
+      price: parseFloat(item.dg07_price),
+      dg09_apply_charges: menuItem?.dg09_apply_charges,
+      dg09_apply_discount: menuItem?.dg09_apply_discount,
+      qtyRemark: item.dg07_item_remark || "",
+      globalRemark: item.dg07_global_remark || "",
+      status: status || "",
+      predefinedRemarks: item.dg07_predefined_remark
+        ? item.dg07_predefined_remark.split(", ").filter(Boolean)
+        : [],
+    };
+  };
+
+  // Save ruka kyunki doosre device ne order badal diya: server ke naye items lao,
+  // unke upar is staff ke badlav lagao. Kuch save nahi hota — staff dekh kar
+  // dobara Save dabata hai (KOT me tab sirf uske apne naye items jaate hain).
+  const loadChangedOrder = (changed) => {
+    const latest = (changed.items || []).map((i) => toCartItem(i, currentOrderStatus || "pending"));
+    const base = pickBase(latest, baseItems.current, unconfirmedCarts.current);
+    const order = {
+      orderId: changed.orderId,
+      uniqueId: changed.uniqueOrderId,
+      billId: changed.billId || null,
+      billNo: changed.billId ? `BILL-${String(changed.billId).padStart(6, "0")}` : null,
+      items: latest,
+    };
+    setAllOrders((list) =>
+      list.length ? list.map((o, i) => (i === activeOrderIndex ? { ...o, ...order } : o)) : [order]
+    );
+    setPreviousItems(latest);
+    markSaved(latest);
+    // abhi ka cart lo — save ke intezaar me joda item bhi bacha rahe
+    setOrderItems((mine) => mergeCart(latest, mine, base));
+    setSavedOrderId(order.orderId);
+    setExistingBillId(order.billId);
+    setExistingBillNo(order.billNo);
+  };
+
+  // Save ruka kyunki screen wala order doosre device par band / cancel ho chuka:
+  // purane items hatao (unka bill ban chuka), sirf is staff ke naye jode item
+  // rakho — dobara Save karne par unka alag naya order banega.
+  const loadClosedOrder = (closed) => {
+    const old = (closed.items || []).map((i) => toCartItem(i, "completed"));
+    const base = pickBase(old, baseItems.current, unconfirmedCarts.current);
+    newOrderRef.current = null;
+    newOrderRefReused.current = false;
+    setAllOrders([]);
+    setActiveOrderIndex(0);
+    setPreviousItems([]);
+    markSaved([]);
+    setOrderItems((mine) => mergeCart([], mine, base));
+    setSavedOrderId(null);
+    setExistingBillId(null);
+    setExistingBillNo(null);
+    setCurrentOrderStatus("");
+  };
+
   useEffect(() => {
     const orders = orderData?.data?.result?.orders;
     if (!orders || orders.length === 0) return;
@@ -423,25 +511,7 @@ const POS = () => {
       billNo: order.dg06_bill_no || null,
       uniqueId: order.unique_order_id,
       isSplit: order.unique_order_id?.startsWith("SPLIT"),
-      items: (order.items || []).map((item) => {
-        const menuItem = itemsData.find(m => m.dg09_menu_id === item.dg07_menu_id);
-        return {
-          id: item.dg07_menu_id,
-          dg09_name: item.dg07_menu_name_snapshot,
-          qty: item.dg07_quantity,
-          tax_group_id: menuItem?.dg09_tax_group_id || null,        // ← menu se lo
-          basePrice: parseFloat(menuItem?.dg09_price || item.dg07_price),  // ← menu se lo
-          price: parseFloat(item.dg07_price),
-          dg09_apply_charges: menuItem?.dg09_apply_charges,
-          dg09_apply_discount: menuItem?.dg09_apply_discount,
-          qtyRemark: item.dg07_item_remark || "",
-          globalRemark: item.dg07_global_remark || "",
-          status: order.dg06_status || "",
-          predefinedRemarks: item.dg07_predefined_remark
-            ? item.dg07_predefined_remark.split(", ").filter(Boolean)
-            : [],
-        };
-      }),
+      items: (order.items || []).map((item) => toCartItem(item, order.dg06_status)),
       customerName: order.dg06_customer_name || "",      // ← ADD
       customerPhone: order.dg06_customer_phone || "",    // ← ADD  
       customerAddress: order.dg06_delivery_address || "",
@@ -462,7 +532,7 @@ const POS = () => {
     if (firstOrder) {
       setOrderItems(firstOrder.items || []);
       setPreviousItems(firstOrder.items || []);
-      setSavedItemsSig(itemsSignature(firstOrder.items || []));
+      markSaved(firstOrder.items || []);
       setSavedOrderId(firstOrder.orderId || null);
       setExistingBillId(firstOrder.billId || null);
       setExistingBillNo(firstOrder.billNo || null);
@@ -475,7 +545,7 @@ const POS = () => {
     const order = allOrders[index];
     setActiveOrderIndex(index);
     setOrderItems(order.items);
-    setSavedItemsSig(itemsSignature(order.items));
+    markSaved(order.items);
     setSavedOrderId(order.orderId);
     setExistingBillId(order.billId);
     setExistingBillNo(order.billNo);
@@ -708,15 +778,9 @@ const POS = () => {
         customerAddress: type === "delivery" ? address : "",
         paymentMethod: "",
         orderType: getOrderTypeEnum(),
-        items: orderItems.map((item) => ({
-          menu_id: item.id,
-          menu_name: item.dg09_name,
-          quantity: item.qty,
-          price: item.price,
-          qtyRemark: item.qtyRemark || "",
-          globalRemark: item.globalRemark || "",
-          predefinedRemarks: item.predefinedRemarks || [],
-        })),
+        items: toRequestItems(orderItems),
+        baseItems: toRequestItems(baseItems.current),
+        unconfirmedItems: unconfirmedCarts.current.map(toRequestItems),
       });
 
       if (res?.data?.success) {
@@ -752,7 +816,7 @@ const POS = () => {
         // Ye hamesha update hota hai (reprint/qty-ghatane par bhi), kyunki
         // add-update-orders ko poora orderItems bheja gaya hai — DB ab cart
         // ke saath match karta hai.
-        setSavedItemsSig(itemsSignature(orderItems));
+        markSaved(orderItems);
 
         setKotPrintData({
           orderNo: orderUniqueNo,
@@ -786,8 +850,24 @@ const POS = () => {
       } else {
         // Server ka jawab hi nahi aaya (net / timeout) — naya order shayad live
         // par ban gaya ho. Number yaad rakho taaki dobara daalne par double na bane.
-        if (!res?.data && sentRef) rememberUncertain(sentRef, sentKey, sentSig);
-        if (res?.data?.code === "TABLE_HAS_NEWER_ORDER") {
+        // (520 jaisi galti me data HTML text hota hai — wo bhi "jawab nahi aaya" hai)
+        const noAnswer = !res?.data || typeof res.data !== "object" || res.status >= 500;
+        if (noAnswer) unconfirmedCarts.current.push(orderItems);
+        if (noAnswer && sentRef) rememberUncertain(sentRef, sentKey, sentSig);
+        if (res?.data?.code === "ORDER_CHANGED") {
+          loadChangedOrder(res.data);
+          toast.error(
+            "This order was changed on another device. Latest items are loaded with yours. Please check and Save again.",
+            { duration: 10000, id: "order-changed" }
+          );
+        } else if (res?.data?.code === "ORDER_CLOSED") {
+          loadClosedOrder(res.data);
+          client.refetchQueries("get_table");
+          toast.error(
+            "This order is already closed. Old items are removed. If new items are left, please check and Save again.",
+            { duration: 10000, id: "order-closed" }
+          );
+        } else if (res?.data?.code === "TABLE_HAS_NEWER_ORDER") {
           // Kuch save nahi hua — doosre device ka order bacha hai. Staff table
           // dobara khole (latest items dikhenge) aur apne items phir se jode.
           toast.error(res.data.message, { duration: 10000, id: "table-newer-order" });
@@ -1155,6 +1235,7 @@ const POS = () => {
               setAllOrders(remaining);
               const main = remaining[0];
               setOrderItems(main.items || []);
+              markSaved(main.items || []);
               setSavedOrderId(main.orderId || null);
               setExistingBillId(main.billId || null);
               setExistingBillNo(main.billNo || null);
