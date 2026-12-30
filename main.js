@@ -286,6 +286,23 @@ async function fetchPrinters(token) {
   }
 }
 
+// Dheere PC par PowerShell ko shuru hone me hi 10-15 sec lag jaate hain, isliye 30 sec.
+const USB_PRINT_TIMEOUT_MS = 30000;
+const PRINTER_NOT_FOUND_EXIT = 3;
+
+// Staff ko lambi "Command failed: powershell ..." line ki jagah saaf wajah dikhao
+function printErrorMessage(printerName, err, stderr) {
+  if (err.code === PRINTER_NOT_FOUND_EXIT) {
+    return `Printer "${printerName}" was not found on this computer. Check the cable and the printer name in settings.`;
+  }
+  if (err.killed) {
+    // Print Windows ki queue me ja chuka ho sakta hai — isliye dobara print se pehle dekhne ko kaho
+    return `Printer "${printerName}" did not respond in ${USB_PRINT_TIMEOUT_MS / 1000} seconds. Check that it is on and connected. If the slip has not come out, print again.`;
+  }
+  const reason = String(stderr || "").split("\n")[0].trim().slice(0, 200);
+  return `Printer "${printerName}" could not print${reason ? `: ${reason}` : "."}`;
+}
+
 // ✅ Main print function — Network: escpos | USB: node-thermal-printer
 async function printOnPrinter(printer, buildContent) {
   log(`printOnPrinter called: type=${printer.printer_type} value=${printer.printer_value}`);
@@ -382,6 +399,7 @@ Add-Type -AssemblyName System.Drawing
 $lines = [System.IO.File]::ReadAllLines('${safeFile}', [System.Text.Encoding]::UTF8)
 $pd = New-Object System.Drawing.Printing.PrintDocument
 $pd.PrinterSettings.PrinterName = '${printerName}'
+if (-not $pd.PrinterSettings.IsValid) { exit ${PRINTER_NOT_FOUND_EXIT} }
 $pd.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0,0,0,0)
 $fontN = New-Object System.Drawing.Font('Courier New', 8)
 $fontB = New-Object System.Drawing.Font('Courier New', 8, [System.Drawing.FontStyle]::Bold)
@@ -419,14 +437,14 @@ Write-Host "Done"
       fs.writeFileSync(psFile, psScript, 'utf8');
       log("Running PrintDocument ps1:", psFile);
 
-      exec(`powershell -ExecutionPolicy Bypass -File "${psFile}"`, { timeout: 15000, windowsHide: true }, (err, stdout, stderr) => {
+      exec(`powershell -NoProfile -ExecutionPolicy Bypass -File "${psFile}"`, { timeout: USB_PRINT_TIMEOUT_MS, windowsHide: true }, (err, stdout, stderr) => {
         try { fs.unlinkSync(txtFile); } catch (e) { }
         try { fs.unlinkSync(psFile); } catch (e) { }
         for (const qf of qrFiles) { try { fs.unlinkSync(qf); } catch (e) { } }
 
         if (err) {
           log("PrintDocument failed:", err.message, stderr);
-          return reject(new Error("Print failed: " + err.message));
+          return reject(new Error(printErrorMessage(printerName, err, stderr)));
         }
         log("PrintDocument success:", stdout);
         resolve({ success: true });
