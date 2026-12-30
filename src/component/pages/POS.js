@@ -16,6 +16,7 @@ import Row from 'react-bootstrap/Row';
 import ItemOptionsModal from "./ItemOptionsModal";
 import { domain } from "../../domain";
 import { mergeCart, pickBase } from "../../utils/mergeCart";
+import { getStaffName } from "../../utils/staffSession";
 
 function formatReceiptDateTime() {
   const now = new Date();
@@ -788,7 +789,7 @@ const POS = () => {
         window.dispatchEvent(new Event("orders-updated"));
         const orderId = res?.data?.order?.orderId ?? res?.data?.order?.offlineOrderId;
         const kotNo = res?.data?.order?.kotNo || 1;
-        const captainName = res?.data?.order?.captainName || "—";
+        const captainName = res?.data?.order?.captainName || getStaffName() || "—";
         const orderUniqueNo = res?.data?.order?.uniqueOrderId || `CBC-R${orderId}`;
 
         // Naya order bana (purane se alag) to purana bill id mat le jao —

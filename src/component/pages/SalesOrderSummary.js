@@ -77,7 +77,7 @@ const SalesSummary = () => {
   // ── Chart data ────────────────────────────────────────────────
   const COLORS = ["#4b2510", "#afa49c"];
   const SALES_COLORS = ["#8A4E22", "#4b2510"];
-  const PAYMENT_COLORS = ["#c47d4b", "#8A4E22", "#4b2510", "#d9264a"];
+  const PAYMENT_COLORS = ["#c47d4b", "#8A4E22", "#4b2510", "#d9264a", "#e0a872", "#6b7280"];
 
   const pieData = [
     { name: "Restaurant Orders", value: orderRec.restaurantOrderProcessed || 0 },
@@ -94,6 +94,8 @@ const SalesSummary = () => {
     { name: "UPI", value: payment.upi || 0 },
     { name: "Card", value: payment.card || 0 },
     { name: "Lending", value: payment.lending || 0 },
+    ...(payment.advance > 0 ? [{ name: "Advance", value: payment.advance }] : []),
+    ...(payment.wallet > 0 ? [{ name: "Wallet", value: payment.wallet }] : []),
   ];
 
   const isLoading =
@@ -401,6 +403,8 @@ const SalesSummary = () => {
                       <div className="rec-row"><span className="rec-key">UPI</span><span className="rec-val">₹{payment.upi || 0}</span></div>
                       <div className="rec-row"><span className="rec-key">Card</span><span className="rec-val">₹{payment.card || 0}</span></div>
                       <div className="rec-row"><span className="rec-key">Lending</span><span className="rec-val">₹{payment.lending || 0}</span></div>
+                      <div className="rec-row"><span className="rec-key">Advance</span><span className="rec-val">₹{payment.advance || 0}</span></div>
+                      <div className="rec-row"><span className="rec-key">Wallet</span><span className="rec-val">₹{payment.wallet || 0}</span></div>
 
                     </div>
 

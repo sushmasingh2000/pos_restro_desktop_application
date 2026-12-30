@@ -2,6 +2,10 @@ import axios from "axios";
 import { domain } from "../domain";
 import { getAppMode } from "./appMode";
 import { logApiResult } from "./clientLogger";
+import { getStaffToken } from "./staffSession";
+
+// Kaunsa staff is computer par login hai (staff login OFF ho to header jaata hi nahi)
+const staffHeader = () => (getStaffToken() ? { "x-staff-token": getStaffToken() } : {});
 
 // Must equal APIRoutes' domain, else the live→local replace() is a silent no-op.
 const LIVE_DOMAIN = domain;
@@ -132,7 +136,7 @@ const raw_apiConnectorGet = async (endpoint, params = {}) => {
     const response = await axios.get(getActiveEndpoint(endpoint), {
       headers: {
         Authorization: `Bearer ${localStorage.getItem("token")}`,
-        "x-force-offline": getAppMode() === "offline" ? "true" : "false",
+        "x-force-offline": getAppMode() === "offline" ? "true" : "false", ...staffHeader(),
       },
       params: params,
       // Net atka ho to screen hamesha "Loading/Saving..." par na ghoome
@@ -156,7 +160,7 @@ const raw_apiConnectorPost = async (endpoint, reqBody) => {
       {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("token")}`,
-          "x-force-offline": getAppMode() === "offline" ? "true" : "false",
+          "x-force-offline": getAppMode() === "offline" ? "true" : "false", ...staffHeader(),
         },
         timeout: timeoutFor(endpoint, POST_TIMEOUT_MS),
       }

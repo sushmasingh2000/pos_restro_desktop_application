@@ -8,6 +8,7 @@ import { endpoint } from "../../utils/APIRoutes";
 import useAppMode from "../../hooks/useAppMode";
 import { frontend } from "../../domain";
 import logo from "../../assets/images/logo/favicon.png";
+import { clearStaff, getStaff, isStaffMode, onStaffChange } from "../../utils/staffSession";
 
 const Navbar = ({ toggleSidebar }) => {
   const navigate = useNavigate();
@@ -25,6 +26,11 @@ const Navbar = ({ toggleSidebar }) => {
 
   const showBell = type !== "business_owner" && type !== "master_admin";
   const { appMode, rawOnline, startOfflineMode, goOnlineMode } = useAppMode();
+
+  // Staff login ON ho to naam + "Switch Staff" (dobara OTP nahi lagta)
+  const [, redraw] = useState(0);
+  useEffect(() => onStaffChange(() => redraw((n) => n + 1)), []);
+  const staff = isStaffMode() ? getStaff() : null;
 
   const handleStartOffline = async () => {
     setSwitchingOffline(true);
@@ -326,6 +332,23 @@ const Navbar = ({ toggleSidebar }) => {
           }} />
           {appMode === "online" ? "Online" : "Offline"}
         </div>
+
+        {staff && (
+          <button
+            type="button"
+            onClick={clearStaff}
+            title="Switch Staff"
+            style={{
+              display: "flex", alignItems: "center", gap: 6,
+              background: "#6b3e1f", color: "#fff", border: "none",
+              borderRadius: 8, padding: "6px 12px", fontSize: 12, fontWeight: 600,
+              whiteSpace: "nowrap", cursor: "pointer",
+            }}
+          >
+            <i className="ri-user-line" style={{ fontSize: 13 }} />
+            {staff.name ? `${staff.name} | Switch Staff` : "Staff Login"}
+          </button>
+        )}
 
         {/* Branch Name Badge */}
         {branchName && (

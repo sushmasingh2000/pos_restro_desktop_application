@@ -258,7 +258,7 @@ const WalletModal = ({ customer, onClose }) => {
   );
 };
 
-const PAY_COLORS = ["#8a4e22", "#4b2510", "#af6d3d", "#c47d4b"];
+const PAY_COLORS = ["#8a4e22", "#4b2510", "#af6d3d", "#c47d4b", "#e0a872", "#6b7280"];
 const LEND_COLORS = ["#8a4e22", "#4b2510", "#af6d3d", "#c47d4b"];
 const WALLET_COLORS = ["#8a4e22", "#c47d4b"];
 
@@ -315,6 +315,8 @@ const PaymentLendingWallet = () => {
     { name: "UPI", value: payment.upi || 0 },
     { name: "Card", value: payment.card || 0 },
     { name: "Lending", value: payment.lending || 0 },
+    ...(payment.advance > 0 ? [{ name: "Advance", value: payment.advance }] : []),
+    ...(payment.wallet > 0 ? [{ name: "Wallet", value: payment.wallet }] : []),
   ];
   const lendPieData = [
     { name: "Cash", value: lendMode.cash || 0 },
@@ -439,6 +441,16 @@ const PaymentLendingWallet = () => {
                 <Col md={3} sm={6} xs={12} className="mb-3 md:mb-0">
                   <Card title="Lending" value={`₹${payment.lending || 0}`} color="red" />
                 </Col>
+                {payment.advance > 0 && (
+                  <Col md={3} sm={6} xs={12} className="mb-3 md:mb-0">
+                    <Card title="Advance" value={`₹${payment.advance || 0}`} color="purple" />
+                  </Col>
+                )}
+                {payment.wallet > 0 && (
+                  <Col md={3} sm={6} xs={12} className="mb-3 md:mb-0">
+                    <Card title="Wallet" value={`₹${payment.wallet || 0}`} color="purple" />
+                  </Col>
+                )}
               </Row>
               <Row className="p-4 pt-0">
                 <Col md={6} className="mb-3 md:mb-0">
@@ -475,13 +487,15 @@ const PaymentLendingWallet = () => {
                         { label: "UPI", val: payment.upi, },
                         { label: "Card", val: payment.card, },
                         { label: "Lending", val: payment.lending, },
+                        { label: "Advance", val: payment.advance, },
+                        { label: "Wallet", val: payment.wallet, },
                       ].map((row, i) => (
                         <li key={i} className="rec-row">
                           <span className="rec-key"><Badge label={row.label} /></span>
                           <span className="rec-val">₹{row.val || 0}</span>
                         </li>
                       ))}
-                      <li className="rec-row"><span><b>Total</b></span><span className="rec-val">₹{((payment.cash || 0) + (payment.upi || 0) + (payment.card || 0) + (payment.lending || 0)).toFixed(2)}</span></li>
+                      <li className="rec-row"><span><b>Total</b></span><span className="rec-val">₹{((payment.cash || 0) + (payment.upi || 0) + (payment.card || 0) + (payment.lending || 0) + (payment.advance || 0) + (payment.wallet || 0)).toFixed(2)}</span></li>
 
                     </div>
 

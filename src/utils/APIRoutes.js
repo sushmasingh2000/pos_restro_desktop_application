@@ -3,6 +3,8 @@ import { domain } from "../domain";
 
 export const endpoint = {
   login_api: `${domain}/api/v1/login`,
+  pos_staff_config_api: `${domain}/api/v1/pos-staff/config`,
+  pos_staff_login_api: `${domain}/api/v1/pos-staff/login`,
   login_mode_api: `${domain}/api/v1/login-mode`,
   table_branch_api: `${domain}/api/v1/get-table-by-branch`,
   menu_branch_api: `${domain}/api/v1/get-menu-by-branch`,
@@ -16,6 +18,7 @@ export const endpoint = {
   get_kitchen_kot_api: `${domain}/api/v1/kot/get-kitchen-kot`,
   update_kitchen_kot_api: `${domain}/api/v1/kot/update-kitchen-kot`,
   delete_kitchen_kot_api: `${domain}/api/v1/kot/delete-kot`,
+  order_items_check_api: `${domain}/api/v1/order-items-check`,
   generate_bill_api: `${domain}/api/v1/print-bill`,
   printer_bill_api: `${domain}/api/v1/thermal-print-bill`,
 

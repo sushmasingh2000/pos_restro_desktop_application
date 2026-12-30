@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "react-query";
 import { apiConnectorGet, apiConnectorPost } from "../../utils/APIConnector";
 import { endpoint } from "../../utils/APIRoutes";
+import { getStaffName } from "../../utils/staffSession";
+import { fetchChangedItems, seenItems, toBillItems } from "../../utils/billItems";
 import toast from "react-hot-toast";
 import { useLocation, useNavigate } from "react-router-dom";
 import BillPreviewModal from "./BillpriviewModal";
@@ -15,7 +17,7 @@ import CancelOrderModal, { useCancelRequestInfo } from "./Cancel";
 export default function BillPage() {
   const location = useLocation();
   const {
-    orderItems = [],
+    orderItems: passedItems = [],
     orderId,
     uniqueOrderId,
     tableId,
@@ -28,6 +30,7 @@ export default function BillPage() {
     deliveryCustomerAddress = "",
     isOnlineOrder = false,
   } = location.state || {};
+  const [orderItems, setOrderItems] = useState(passedItems);
 
   // ── Table ka naam (id nahi) ────────────────────────
   // Kai pages (offline lists) naam ki jagah table ka andar wala id bhejte hain
@@ -560,6 +563,52 @@ const validateForPrint = () => {
     toast.success(`"${offer.dg037_offer_name}" applied!`);
   };
 
+  // ── Doosre device ne order badla? ─────────────────
+  // Taaze items lagao, total dobara gino aur staff ko batao. Kuch save / print nahi hota —
+  // staff naya total dekh kar button dobara dabata hai.
+  const loadChangedItems = async (rows) => {
+    setOrderItems((current) => toBillItems(rows, current));
+    if (couponDiscount > 0) { // coupon purane total par nikla tha
+      setDiscountMode("percent");
+      setCouponCode("");
+      setCouponDiscount(0);
+      setAppliedOfferName("");
+    }
+    if (savedBillId) {
+      // Bill pehle ban chuka tha: uska total server ne naye items ke saath badal diya hai
+      const res = await apiConnectorGet(`${endpoint.get_bill_by_id_api}/${savedBillId}`);
+      const bill = res?.data?.result;
+      if (bill) {
+        const sub = parseFloat(bill.subtotal || 0);
+        const disc = parseFloat(bill.discount || 0);
+        setFrozenBillTotals({
+          subtotal: sub,
+          tax: parseFloat(bill.tax_amount || 0),
+          discount: disc,
+          roundOff: parseFloat(bill.round_off || 0),
+          total: parseFloat(bill.total_amount || 0),
+        });
+        setDiscountMode("percent");
+        setDiscountPct(sub > 0 && disc > 0 ? ((disc / sub) * 100).toFixed(2) : 0);
+      }
+    }
+    toast.error(
+      "This order was changed on another device. The latest items are loaded. Please check the new total" +
+        (couponDiscount > 0 ? " and apply the coupon again." : "."),
+      { id: "bill-order-changed", duration: 10000 }
+    );
+  };
+  // true = screen par wahi items hain jo order me hain
+  const itemsAreLatest = async () => {
+    const rows = await fetchChangedItems(orderId, orderItems);
+    if (rows) await loadChangedItems(rows);
+    return !rows;
+  };
+  useEffect(() => {
+    itemsAreLatest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderId]);
+
   // ── Validate ──────────────────────────────────────
   const validate = () => {
     if (isReprint) return true;
@@ -613,6 +662,7 @@ const validateForPrint = () => {
   const saveBill = () =>
     apiConnectorPost(endpoint.generate_bill_api, {
       orderId,
+      baseItems: seenItems(orderItems) || undefined,
 
       subtotal: subTotal,
       tax_amount: totalTax,
@@ -684,6 +734,10 @@ const validateForPrint = () => {
     setLoading(true);
 
     try {
+      if (!(await itemsAreLatest())) {
+        setLoading(false);
+        return;
+      }
       let finalBillId = savedBillId;
       let finalBillNo = savedBillNo;
 
@@ -691,7 +745,8 @@ const validateForPrint = () => {
       if (!isReprint) {
         const billRes = await saveBill();
         if (!billRes?.data?.success) {
-          toast.error(billRes?.data?.message || "Bill save failed");
+          if (billRes?.data?.code === "ORDER_CHANGED") await loadChangedItems(billRes.data.items);
+          else toast.error(billRes?.data?.message || "Bill save failed");
           setLoading(false);
           return;
         }
@@ -711,7 +766,7 @@ const validateForPrint = () => {
             bill_title: branch.bill_title || "",
             restaurant_address: branch.address || "",
             gstin: branch.gst_no || "",
-            captain_name: branch.captain_name || "",
+            captain_name: getStaffName() || branch.captain_name || "",
             upi_id: branch.upi_id || "",
             upi_payee_name: branch.upi_payee_name || "",
             uniqueOrderId: billUniqueOrderId || uniqueOrderId || orderId,
@@ -767,7 +822,7 @@ const validateForPrint = () => {
             customer_phone: customer.phone,
             customer_address: customer.address,
             discount: discountAmount,
-            paid_amount: isLending ? (isSplitLending ? nonLendingPaid : givenAmt) : isAdvance ? maxWalletUse : grandTotal,
+            paid_amount: isLending ? (isSplitLending ? nonLendingPaid : givenAmt) : isAdvance ? 0 : afterWalletTotal,
             cash_given_amount: hasCash && givenAmt > 0 ? givenAmt.toFixed(2) : "",
             cash_return_amount: hasCash && givenAmt > 0 ? returnAmt.toFixed(2) : "",
             remaining_amount: isLending ? lendingRemaining : isAdvance ? advanceRemaining : 0,
@@ -791,7 +846,7 @@ const validateForPrint = () => {
         bill_title: branch.bill_title || "",
         restaurant_address: branch.address || "",
         gstin: branch.gst_no || "",
-        captain_name: branch.captain_name || "",
+        captain_name: getStaffName() || branch.captain_name || "",
         upi_id: branch.upi_id || "",
         upi_payee_name: branch.upi_payee_name || "",
         billNo: finalBillNo || finalBillId,
@@ -883,10 +938,16 @@ const validateForPrint = () => {
         return;
       }
 
+      if (!(await itemsAreLatest())) {
+        setLoading(false);
+        return;
+      }
+
       if (!savedBillId) {
         const billRes = await saveBill();
         if (!billRes?.data?.success) {
-          toast.error(billRes?.data?.message || "Bill save failed");
+          if (billRes?.data?.code === "ORDER_CHANGED") await loadChangedItems(billRes.data.items);
+          else toast.error(billRes?.data?.message || "Bill save failed");
           setLoading(false);
           return;
         }
@@ -909,7 +970,7 @@ const validateForPrint = () => {
             customer_phone: customer.phone,
             customer_address: customer.address,
             discount: discountAmount,
-            paid_amount: isLending ? (isSplitLending ? nonLendingPaid : givenAmt) : isAdvance ? maxWalletUse : grandTotal,
+            paid_amount: isLending ? (isSplitLending ? nonLendingPaid : givenAmt) : isAdvance ? 0 : afterWalletTotal,
             cash_given_amount: hasCash && givenAmt > 0 ? givenAmt.toFixed(2) : "",
             cash_return_amount: hasCash && givenAmt > 0 ? returnAmt.toFixed(2) : "",
             remaining_amount: isLending ? lendingRemaining : isAdvance ? advanceRemaining : 0,
@@ -1207,7 +1268,7 @@ const validateForPrint = () => {
           upi_id: branch.upi_id || "",
           upi_payee_name: branch.upi_payee_name || "",
           uniqueOrderId: billUniqueOrderId || uniqueOrderId || orderId,
-          captain_name: branch.captain_name || "",
+          captain_name: getStaffName() || branch.captain_name || "",
           customer_name: customer.name,
           customer_phone: customer.phone,
           billNo: billUniqueOrderId || uniqueOrderId || savedBillNo,

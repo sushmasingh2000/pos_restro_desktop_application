@@ -10,6 +10,8 @@ import beans from "../assets/images/login/beans.png";
 import bens from "../assets/images/login/bens.webm";
 import arrow from "../assets/images/login/shape_2.png";
 import { getDeviceCredentials } from "../utils/deviceInfo";
+import { clearStaff } from "../utils/staffSession";
+import { refreshStaffConfig } from "../utils/staffApi";
 
 const REMEMBER_KEY = "remembered_email";
 const REMEMBER_LOGIN_EMAIL_KEY = "remembered_login_email";
@@ -130,6 +132,13 @@ const Login = ({ role = "staff" }) => {
       // login hote hi background mein cache bharo (fire-and-forget, login
       // block nahi hota, local backend band ho to chupchaap fail).
       triggerLocalCacheNow();
+
+      // Is outlet me staff login ON hai? POS khulne se pehle pata kar lo (max 5 sec)
+      clearStaff();
+      await Promise.race([
+        refreshStaffConfig().catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
 
       if (rememberMe) {
         if (isPasswordMode) localStorage.setItem(REMEMBER_LOGIN_EMAIL_KEY, email.trim());

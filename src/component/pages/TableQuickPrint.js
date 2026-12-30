@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "react-query";
 import { apiConnectorGet } from "../../utils/APIConnector";
 import { endpoint } from "../../utils/APIRoutes";
+import { getStaffName } from "../../utils/staffSession";
 import toast from "react-hot-toast";
 
 export default function TableQuickPrintModal({
@@ -96,7 +97,7 @@ export default function TableQuickPrintModal({
                 bill_title: branch.bill_title || "",
                 restaurant_address: branch.address || "",
                 gstin: branch.gst_no || "",
-                captain_name: branch.captain_name || "",
+                captain_name: getStaffName() || branch.captain_name || "",
                 uniqueOrderId: uniqueOrderId || orderId,
                 table_no: tableId ? tableNameMap[tableId] || tableId : null,
                 date_time: new Date().toLocaleString("en-IN"),
@@ -207,7 +208,7 @@ export default function TableQuickPrintModal({
                         <QDivider />
 
                         {/* Captain + Time */}
-                        <QLeftRow label="Captain" value={branch.captain_name || "—"} />
+                        <QLeftRow label="Captain" value={getStaffName() || branch.captain_name || "—"} />
                         <QLeftRow label="Time" value={new Date().toLocaleString("en-IN")} />
 
                         <QDivider />

@@ -10,11 +10,12 @@ import { routes } from "./routes/Routes";
 import { useEffect } from "react";
 import { isTokenValid } from "./authentication/authexpiry";
 import { Navigate } from "react-router-dom";
+import StaffGate from "./authentication/StaffGate";
 import { SubscriptionGuard } from "./component/pages/SubscriptionExpiredPage";
 
 const ProtectedRoute = ({ element }) => {
   if (!isTokenValid()) return <Navigate to="/" replace />;
-  return <SubscriptionGuard>{element}</SubscriptionGuard>;
+  return <SubscriptionGuard><StaffGate>{element}</StaffGate></SubscriptionGuard>;
 };
 
 const App = () => {
